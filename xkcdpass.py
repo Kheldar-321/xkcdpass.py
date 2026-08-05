@@ -139,82 +139,93 @@ def find_dict():
     if os.path.isfile(file):
       return file
 
+def load_filtered_words(dictionary, word_len_min, word_len_max):
+  words = []
+  with open(dictionary) as wordlist_file:
+    for line in wordlist_file:
+      new_word = line.strip()
+      if not "'" in new_word:
+        if len(new_word) <= word_len_max and len(new_word) >= word_len_min:
+          words.append(new_word)
+  return words
+
 def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
   if word_len_min < 1:
     sys.stderr.write("ERROR:The minimum length cannot be 0\n")
     sys.exit(1)
-  words = []
-  with open(dictionary) as wordlist:
-    for line in wordlist:
-      new_word = line.strip()
-      if not "'" in new_word:
-        if len(new_word) <= word_len_max:
-          if len(new_word) >= word_len_min:
-            words.append(new_word)
-  wordlist = rng.choices(words, k = num_words)
-  return wordlist
+    words = load_filtered_words(dictionary, word_len_min, word_len_max)
+    if not words:
+      sys.stderr.write("ERROR: No words matching criteria found in dictionary.\n")
+      sys.exit(1)
+    wordlist = rng.choices(words, k = num_words)
+    return wordlist
+
+def calculate_real_entropy(dictionary, word_len_min, word_len_max, num_words, generated_words, generated_password):
+  # 1. Base Word Selection Entropy: log2(dict_size ^ num_words)
+  words = load_filtered_words(dictionary, word_len_min, word_len_max)
+  dict_size = len(words)
+  if dict_size <= 1:
+    return 0.0
+  word_entropy = num_words * math.log2(dict_size)
+
+  # 2. Case Transformation Entropy
+  case_entropy = 0.0
+  if case_trans == 'random':
+    # 1 bit of entropy per character across all chosen words
+    total_chars = sum(len(w) for w in generated_words)
+    case_entropy = total_chars * 1.0
+
+  # 3. Separator Entropy
+  sep_entropy = 0.0
+  if len(separators) > 1:
+    # Choice of separator character
+    sep_entropy = math.log2(len(separators))
+
+  # 4. Digits Entropy
+  digits_entropy = (pad_digits_pre + pad_digits_post) * math.log2(10)
+
+  # 5. Padding Character Entropy
+  pad_entropy = 0.0
+  if len(padding_chars) > 0:
+    if padding_type == 'fixed':
+      num_pads = padding_chars_pre + padding_chars_post
+    else:
+      # Adapt padding: padding chars added to fill pad_to_length
+      raw_len = (sum(len(w) for w in generated_words) + 
+                 (num_words - 1 if separators else 0) + 
+                 pad_digits_pre + pad_digits_post + 
+                 (1 if pad_digits_pre > 0 and separators else 0))
+      num_pads = max(0, pad_to_length - raw_len)
+    
+    if num_pads > 0 and len(padding_chars) > 1:
+      # Script picks one padding char and repeats it (1 choice)
+      pad_entropy = math.log2(len(padding_chars))
+
+  total_entropy = word_entropy + case_entropy + sep_entropy + digits_entropy + pad_entropy
+  return round(total_entropy, 1)
 
 def get_cryto_vlaue(passwd):
-  possible_symbols = 26
-  if case_trans != 'upper' and case_trans != 'lower':
-    possible_symbols = int(possible_symbols) + 26
-  if pad_digits_pre != 0 or pad_digits_post != 0:
-    possible_symbols = int(possible_symbols) + 10
-  if padding_chars != "" or separators != "":
-    comblist = padding_chars + separators
-    uniq = []
-    for symbol in comblist:
-      if not symbol in uniq:
-        uniq.append(symbol)
-    possible_symbols = int(possible_symbols) + int(len(uniq))
-  length = len(passwd)
-  strength = round(math.log2( possible_symbols ** length ))
-  return strength
+  # Wrapper to keep call signature intact
+  return calculate_real_entropy(dictionary, word_len_min, word_len_max, num_words, raw_wordlist, passwd)
 
 def get_min_crypto_values():
-  if case_trans == 'upper' or case_trans == 'lower':
-    letter_syms = 26 ** ( num_words * word_len_min )
-  if case_trans == 'capitalize':
-    lower_syms = 26 ** (( num_words * word_len_min ) - num_words )
-    upper_syms = 26 ** num_words
-    letter_syms = lower_syms + upper_syms
-  if case_trans == 'alternating':
-    num_words_upper = int( num_words / 2 )
-    if ( num_words % 2 ) == 0:
-      num_words_lower = num_words_upper
-    else:
-      num_words_lower = num_words_upper + 1
-    lower_syms = 26 ** ( num_words_lower * word_len_min )
-    upper_syms = 26 ** ( num_words_upper * word_len_min )
-    letter_syms = lower_syms + upper_syms
-  # We don't know what's in the dictionary, lump as-is with random
-  if case_trans == 'random' or case_trans == 'as-is':
-    letter_syms = 52 ** ( num_words * word_len_min )
-  if pad_digits_pre != 0 or pad_digits_post != 0:
-    digit_syms = 10 ** ( pad_digits_pre + pad_digits_post )
-  num_syms = len(separators)
-  if num_syms == 1:
-    sepr_syms = 1
-  else:
-    count_syms = num_words
-    if pad_digits_pre != 0:
-      count_syms = count_syms + 1
-    if pad_digits_post != 0:
-      count_syms = count_syms + 1
-    sepr_syms = num_syms ** count_syms
-  num_pads = len(padding_chars)
-  if padding_type == 'fixed':
-    if padding_chars_pre != 0 or padding_chars_post != 0:
-      pad_syms = num_pads ** ( padding_chars_pre + padding_chars_post )
-    else:
-      pad_syms = 0
-  else:
-    # fixed
-    min_pw_len = ( num_words * word_len_min ) + pad_digits_pre + pad_digits_post
-    pad_syms = num_pads ** ( pad_to_length - min_pw_len )
-  total_syms = letter_syms + digit_syms + sepr_syms + pad_syms
-  strength = round(math.log2( total_syms ))
-  return strength
+  # Calculated directly via real entropy logic
+  words = load_filtered_words(dictionary, word_len_min, word_len_max)
+  dict_size = len(words) if words else 1
+  min_word_len = word_len_min
+  
+  word_entropy = num_words * math.log2(max(1, dict_size))
+  
+  case_entropy = 0.0
+  if case_trans == 'random':
+    case_entropy = (num_words * min_word_len) * 1.0
+
+  sep_entropy = math.log2(len(separators)) if len(separators) > 1 else 0.0
+  digits_entropy = (pad_digits_pre + pad_digits_post) * math.log2(10)
+
+  num_pads = (padding_chars_pre + padding_chars_post) if padding_type == 'fixed' else 0
+  pad_entropy = math.log2(len(padding_chars)) if (num_pads > 0 and len(padding_chars) > 1) else 0.0
+  return round(word_entropy + case_entropy + sep_entropy + digits_entropy + pad_entropy)
 
 parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -397,9 +408,9 @@ pcount = 1
 while pcount <= passcount:
 
   # Wordlist
-  wordlist = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
+  raw_wordlist = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
   pcount += 1
-  transwordlist = set_case_trans(case_trans, wordlist)
+  transwordlist = set_case_trans(case_trans, raw_wordlist)
 
   # Separators
   if len(separators) > 1:
@@ -473,7 +484,7 @@ if VERBOSE == True or SHOW_STRENGTH == True:
   mine = ENTROPY[0]
   maxe = ENTROPY[top]
   avge = sum(ENTROPY) / len(ENTROPY)
-  print("\nEntropy: min " + str(mine) + " bits, max " + str(maxe) + " bits, avg " + str(round(avge)) + " bits.")
+  print("\nEntropy: min " + str(mine) + " bits, max " + str(maxe) + " bits, avg " + str(round(avge, 1)) + " bits.")
 
 if SHOW_STRENGTH == True:
   strength = get_min_crypto_values()
