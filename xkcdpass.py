@@ -73,7 +73,7 @@ def set_template_vals(template):
       padding_chars_post = 2
     case _:
       print("The preset '" + template + "' is not valid. Proceeding with the 'STD' preset...")
-      set_template_vals(STD)
+      set_template_vals('STD')
 
 def set_case_trans(case_trans, wordlist):
   new_wordlist = []
@@ -138,47 +138,45 @@ def find_dict():
   for file in common_word_files:
     if os.path.isfile(file):
       return file
-
-def load_filtered_words(dictionary, word_len_min, word_len_max):
-  words = []
-  with open(dictionary) as wordlist_file:
-    for line in wordlist_file:
-      new_word = line.strip()
-      if not "'" in new_word:
-        if len(new_word) <= word_len_max and len(new_word) >= word_len_min:
-          words.append(new_word)
-  return words
+  return None
 
 def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
   if word_len_min < 1:
     sys.stderr.write("ERROR:The minimum length cannot be 0\n")
     sys.exit(1)
-    words = load_filtered_words(dictionary, word_len_min, word_len_max)
-    if not words:
-      sys.stderr.write("ERROR: No words matching criteria found in dictionary.\n")
-      sys.exit(1)
-    wordlist = rng.choices(words, k = num_words)
-    return wordlist
+  if not dictionary or not os.path.isfile(dictionary):
+    sys.stderr.write("ERROR: Dictionary file not found.\n")
+    sys.exit(1)
+  words = []
+  with open(dictionary) as wordlist_file:
+    for line in wordlist_file:
+      new_word = line.strip()
+      if not "'" in new_word:
+        if len(new_word) <= word_len_max:
+          if len(new_word) >= word_len_min:
+            words.append(new_word)
+  if not words:
+    sys.stderr.write("ERROR: No words matching criteria found in dictionary.\n")
+    sys.exit(1)
+  wordlist = rng.choices(words, k = num_words)
+  return wordlist, len(words)
 
-def calculate_real_entropy(dictionary, word_len_min, word_len_max, num_words, generated_words, generated_password):
-  # 1. Base Word Selection Entropy: log2(dict_size ^ num_words)
-  words = load_filtered_words(dictionary, word_len_min, word_len_max)
-  dict_size = len(words)
+def get_cryto_vlaue(passwd, dict_size, raw_words):
   if dict_size <= 1:
     return 0.0
+  
+  # 1. Base Word Selection Entropy: log2(dict_size ^ num_words)
   word_entropy = num_words * math.log2(dict_size)
 
   # 2. Case Transformation Entropy
   case_entropy = 0.0
   if case_trans == 'random':
-    # 1 bit of entropy per character across all chosen words
-    total_chars = sum(len(w) for w in generated_words)
+    total_chars = sum(len(w) for w in raw_words)
     case_entropy = total_chars * 1.0
 
   # 3. Separator Entropy
   sep_entropy = 0.0
   if len(separators) > 1:
-    # Choice of separator character
     sep_entropy = math.log2(len(separators))
 
   # 4. Digits Entropy
@@ -190,41 +188,31 @@ def calculate_real_entropy(dictionary, word_len_min, word_len_max, num_words, ge
     if padding_type == 'fixed':
       num_pads = padding_chars_pre + padding_chars_post
     else:
-      # Adapt padding: padding chars added to fill pad_to_length
-      raw_len = (sum(len(w) for w in generated_words) + 
+      raw_len = (sum(len(w) for w in raw_words) + 
                  (num_words - 1 if separators else 0) + 
                  pad_digits_pre + pad_digits_post + 
                  (1 if pad_digits_pre > 0 and separators else 0))
       num_pads = max(0, pad_to_length - raw_len)
     
     if num_pads > 0 and len(padding_chars) > 1:
-      # Script picks one padding char and repeats it (1 choice)
       pad_entropy = math.log2(len(padding_chars))
 
   total_entropy = word_entropy + case_entropy + sep_entropy + digits_entropy + pad_entropy
   return round(total_entropy, 1)
 
-def get_cryto_vlaue(passwd):
-  # Wrapper to keep call signature intact
-  return calculate_real_entropy(dictionary, word_len_min, word_len_max, num_words, raw_wordlist, passwd)
-
-def get_min_crypto_values():
-  # Calculated directly via real entropy logic
-  words = load_filtered_words(dictionary, word_len_min, word_len_max)
-  dict_size = len(words) if words else 1
-  min_word_len = word_len_min
-  
+def get_min_crypto_values(dict_size):
   word_entropy = num_words * math.log2(max(1, dict_size))
   
   case_entropy = 0.0
   if case_trans == 'random':
-    case_entropy = (num_words * min_word_len) * 1.0
+    case_entropy = (num_words * word_len_min) * 1.0
 
   sep_entropy = math.log2(len(separators)) if len(separators) > 1 else 0.0
   digits_entropy = (pad_digits_pre + pad_digits_post) * math.log2(10)
-
+  
   num_pads = (padding_chars_pre + padding_chars_post) if padding_type == 'fixed' else 0
   pad_entropy = math.log2(len(padding_chars)) if (num_pads > 0 and len(padding_chars) > 1) else 0.0
+
   return round(word_entropy + case_entropy + sep_entropy + digits_entropy + pad_entropy)
 
 parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
@@ -354,28 +342,28 @@ if args.maxlength:
 if args.casetransform:
   case_trans = args.casetransform
 
-if args.separators:
+if args.separators is not None:
   separators = args.separators
 
-if args.paddigitspre:
-  pad_digits_pre = args.paddigtspre
+if args.paddigitspre is not None:
+  pad_digits_pre = args.paddigitspre
 
-if args.paddigitspost:
+if args.paddigitspost is not None:
   pad_digits_post = args.paddigitspost
 
 if args.paddingtype:
   padding_type = args.paddingtype
 
-if args.padtolength:
+if args.padtolength is not None:
   pad_to_length = args.padtolength
 
-if args.paddingchars:
+if args.paddingchars is not None:
   padding_chars = args.paddingchars
 
-if args.padcharspre:
+if args.padcharspre is not None:
   padding_chars_pre = args.padcharspre
 
-if args.padcharspost:
+if args.padcharspost is not None:
   padding_chars_post = args.padcharspost
 
 if args.verbose:
@@ -388,27 +376,29 @@ if args.strength:
   SHOW_STRENGTH = True
 
 if DEBUG == 1:
-  sys.stderr.write("Selected dictionary is: " + dictionary + ".\n")
-  sys.stderr.write("Selected template is: " + template + ".\n")
+  sys.stderr.write("Selected dictionary is: " + str(dictionary) + ".\n")
+  sys.stderr.write("Selected template is: " + str(template) + ".\n")
   sys.stderr.write("passcount is: " + str(passcount) + "\n")
   sys.stderr.write("num_words is: " + str(num_words) + ".\n")
   sys.stderr.write("word_len_min is: " + str(word_len_min) + ".\n")
   sys.stderr.write("word_len_max is: " + str(word_len_max) + ".\n")
-  sys.stderr.write("case_trans is: " + case_trans  + ".\n")
-  sys.stderr.write("separators is: " + separators + ".\n")
+  sys.stderr.write("case_trans is: " + str(case_trans)  + ".\n")
+  sys.stderr.write("separators is: " + str(separators) + ".\n")
   sys.stderr.write("pad_digits_pre is: " + str(pad_digits_pre) + ".\n")
   sys.stderr.write("pad_digits_post is: " + str(pad_digits_post) + ".\n")
-  sys.stderr.write("padding_type is: " + padding_type + ".\n")
+  sys.stderr.write("padding_type is: " + str(padding_type) + ".\n")
   sys.stderr.write("pad_to_length is: " + str(pad_to_length) + ".\n")
-  sys.stderr.write("padding_chars is: " + padding_chars + ".\n")
+  sys.stderr.write("padding_chars is: " + str(padding_chars) + ".\n")
   sys.stderr.write("padding_chars_pre is: " + str(padding_chars_pre) + ".\n")
   sys.stderr.write("padding_chars_post is: " + str(padding_chars_post) + ".\n\n")
 
 pcount = 1
+last_dict_size = 0
+
 while pcount <= passcount:
 
   # Wordlist
-  raw_wordlist = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
+  raw_wordlist, last_dict_size = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
   pcount += 1
   transwordlist = set_case_trans(case_trans, raw_wordlist)
 
@@ -451,7 +441,7 @@ while pcount <= passcount:
         padpost = padpost + padchar
         count += 1
 
-  # Genrate the outword now before adapt padding
+  # Generate the outword now before adapt padding
   tempout = ""
   rounds = len(transwordlist)
   count = 0
@@ -473,7 +463,7 @@ while pcount <= passcount:
     tempout = tempout + padpost
   print(tempout)
   if VERBOSE == True or SHOW_STRENGTH == True:
-    entropy = get_cryto_vlaue(tempout)
+    entropy = get_cryto_vlaue(tempout, last_dict_size, raw_wordlist)
     if DEBUG == True:
       sys.stderr.write("Entropy: " + str(entropy) + " bits\n\n")
     ENTROPY.append(entropy)
@@ -487,7 +477,7 @@ if VERBOSE == True or SHOW_STRENGTH == True:
   print("\nEntropy: min " + str(mine) + " bits, max " + str(maxe) + " bits, avg " + str(round(avge, 1)) + " bits.")
 
 if SHOW_STRENGTH == True:
-  strength = get_min_crypto_values()
+  strength = get_min_crypto_values(last_dict_size)
   print("Minimum " + str(strength) + " bits of entropy (if attacker knows the scheme).")
 
 # End
