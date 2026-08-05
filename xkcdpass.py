@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-import random
+import secrets
 import os
 import argparse
 import math
 import sys
+
+# Instantiate Cryptographically Secure PRNG using SystemRandom
+rng = secrets.SystemRandom()
 
 DEBUG = False
 VERBOSE = False
@@ -97,7 +100,7 @@ def set_case_trans(case_trans, wordlist):
       for word in wordlist:
         new_word = ""
         for letter in word:
-          docap = random.choice('01')
+          docap = rng.choice('01')
           if docap == '0':
             new_word = new_word + letter.lower()
           else:
@@ -112,18 +115,18 @@ def set_case_trans(case_trans, wordlist):
   return new_wordlist
 
 def get_separator(separators):
-  separator = random.choice(separators)
+  separator = rng.choice(separators)
   return separator
 
 def get_pad_char(padding_chars):
-  padding_char = random.choice(padding_chars)
+  padding_char = rng.choice(padding_chars)
   return padding_char
 
 def get_pad_digits(num):
   count = 1
   new_string = ""
   while count <= num:
-    new_num = random.choice('0123456789')
+    new_num = rng.choice('0123456789')
     new_string = new_string + new_num
     count += 1
   return new_string
@@ -148,7 +151,7 @@ def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
         if len(new_word) <= word_len_max:
           if len(new_word) >= word_len_min:
             words.append(new_word)
-  wordlist = random.choices(words, k = num_words)
+  wordlist = rng.choices(words, k = num_words)
   return wordlist
 
 def get_crypto_value(passwd):
