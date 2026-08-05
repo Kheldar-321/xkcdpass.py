@@ -69,8 +69,8 @@ def set_template_vals(template):
       padding_chars_pre  = 2
       padding_chars_post = 2
     case _:
-      print("The preset '" + preset + "' is not valid. Proceeding with the 'STD' preset...")
-      set_params(STD)
+      print("The preset '" + template + "' is not valid. Proceeding with the 'STD' preset...")
+      set_template_vals(STD)
 
 def set_case_trans(case_trans, wordlist):
   new_wordlist = []
@@ -153,7 +153,7 @@ def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
 
 def get_cryto_vlaue(passwd):
   possible_symbols = 26
-  if case_trans != 'upper' or case_trans != 'lower':
+  if case_trans != 'upper' and case_trans != 'lower':
     possible_symbols = int(possible_symbols) + 26
   if pad_digits_pre != 0 or pad_digits_post != 0:
     possible_symbols = int(possible_symbols) + 10
@@ -335,7 +335,7 @@ if args.minlength:
   word_len_min = args.minlength
 
 if args.maxlength:
-  word_lin_max = args.maxlength
+  word_len_max = args.maxlength
 
 if args.casetransform:
   case_trans = args.casetransform
