@@ -283,43 +283,43 @@ else:
   template = 'STD'
 set_template_vals(template)
 
-if args.passcount:
+if args.passcount is not None:
   passcount = args.passcount
 
-if args.numwords:
+if args.numwords is not None:
   num_words = args.numwords
 
-if args.minlength:
+if args.minlength is not None:
   word_len_min = args.minlength
 
-if args.maxlength:
+if args.maxlength is not None:
   word_len_max = args.maxlength
 
-if args.casetransform:
+if args.casetransform is not None:
   case_trans = args.casetransform
 
-if args.separators:
+if args.separators is not None:
   separators = args.separators
 
-if args.paddigitspre:
+if args.paddigitspre is not None:
   pad_digits_pre = args.paddigitspre
 
-if args.paddigitspost:
+if args.paddigitspost is not None:
   pad_digits_post = args.paddigitspost
 
-if args.paddingtype:
+if args.paddingtype is not None:
   padding_type = args.paddingtype
 
-if args.padtolength:
+if args.padtolength is not None:
   pad_to_length = args.padtolength
 
-if args.paddingchars:
+if args.paddingchars is not None:
   padding_chars = args.paddingchars
 
-if args.padcharspre:
+if args.padcharspre is not None:
   padding_chars_pre = args.padcharspre
 
-if args.padcharspost:
+if args.padcharspost is not None:
   padding_chars_post = args.padcharspost
 
 if args.verbose:
@@ -330,6 +330,14 @@ if args.debug:
 
 if args.strength:
   SHOW_STRENGTH = True
+
+if passcount < 1 or num_words < 1:
+  parser.error("passcount and numwords must be positive")
+if word_len_min < 1 or word_len_max < word_len_min:
+  parser.error("invalid word length range")
+if min(pad_digits_pre, pad_digits_post, pad_to_length,
+       padding_chars_pre, padding_chars_post) < 0:
+  parser.error("padding values cannot be negative")
 
 if DEBUG == 1:
   sys.stderr.write("Selected dictionary is: " + dictionary + ".\n")
