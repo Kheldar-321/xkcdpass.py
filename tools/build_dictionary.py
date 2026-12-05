@@ -1,5 +1,6 @@
 """Build the expanded list from the pinned SCOWL 2020.12.07 archive."""
 import argparse
+import hashlib
 import re
 import tarfile
 from pathlib import Path
@@ -9,14 +10,20 @@ ROOT = Path(__file__).resolve().parents[1]
 BLOCK = set("fuck fucking fucked fucker shit shitty bullshit cunt bitch asshole bastard dickhead motherfucker nigger nigga faggot retard whore slut".split())
 
 def build(archive, base):
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc":
+        raise ValueError("Unexpected SCOWL archive checksum")
     words = set(base.splitlines())
     with tarfile.open(archive, "r:gz") as tar:
+        blocked = set(BLOCK)
+        for member in tar.getmembers():
+            if "/misc/offensive." in member.name or "/misc/profane." in member.name:
+                blocked.update(tar.extractfile(member).read().decode("latin1").lower().split())
         for level in (10, 20, 35):
             for region in ("english", "american"):
                 name = f"scowl-2020.12.07/final/{region}-words.{level}"
                 data = tar.extractfile(name).read().decode("latin1")
                 for word in data.splitlines():
-                    if re.fullmatch(r"[a-z]{4,12}", word) and word not in BLOCK:
+                    if re.fullmatch(r"[a-z]{4,12}", word) and word not in blocked:
                         if level < 35 or len(word) <= 7:
                             words.add(word)
         license_text = tar.extractfile("scowl-2020.12.07/Copyright").read()
