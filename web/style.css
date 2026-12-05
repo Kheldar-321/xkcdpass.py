@@ -25,6 +25,12 @@ header {
   gap: 12px;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 main > section {
   border: 1px solid GrayText;
   border-radius: 10px;
@@ -88,7 +94,7 @@ article p {
   user-select: all;
 }
 
-.copy-icon {
+.copy-icon, .refresh-icon {
   align-self: start;
   display: grid;
   place-items: center;
@@ -101,13 +107,39 @@ article p {
   color: CanvasText;
 }
 
-.copy-icon:hover { background: color-mix(in srgb, CanvasText 10%, transparent); }
+.copy-icon:hover, .refresh-icon:hover { background: color-mix(in srgb, CanvasText 10%, transparent); }
 .copy-icon.copied { color: light-dark(#17653d, #8de8b4); }
 
-.entropy-summary {
-  display: block;
-  margin: 6px 0 1px 30px;
+article h2 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.password-stats {
+  margin-top: 8px;
+  border-top: 1px solid color-mix(in srgb, CanvasText 16%, Canvas);
+  padding-top: 6px;
+}
+
+.password-stats h3, .password-stats p {
+  margin: 0 0 3px;
   font-size: 12px;
+}
+
+.stats-overview span, .stats-entropy .stats-known { margin-inline-start: 8px; }
+
+.strength-badge {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: light-dark(#f4e4bb, #5b4521);
+  color: light-dark(#5b3900, #ffe7ad);
+}
+
+.strength-badge[data-meets-targets="true"] {
+  background: light-dark(#d7efdf, #204d36);
+  color: light-dark(#164e31, #b9f3ca);
 }
 
 .random-controls {
