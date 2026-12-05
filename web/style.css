@@ -122,37 +122,15 @@ article h2 {
   padding-top: 6px;
 }
 
-.stats-overview {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.password-stats p {
+  margin: 0;
   font-size: 12px;
 }
 
-.stats-overview details { min-width: 0; }
-.stats-overview summary { cursor: pointer; }
-.stats-overview p { margin: 4px 0 0; font-size: inherit; }
+.password-stats p + p { margin-top: 3px; }
 
 #imported-files, #import-status { overflow-wrap: anywhere; }
 #import-status:empty { display: none; }
-
-.strength-badge {
-  display: inline-block;
-  border-radius: 4px;
-  padding: 1px 5px;
-  background: light-dark(#f4e4bb, #5b4521);
-  color: light-dark(#5b3900, #ffe7ad);
-}
-
-.strength-badge[data-rating="strong"] {
-  background: light-dark(#d7efdf, #204d36);
-  color: light-dark(#164e31, #b9f3ca);
-}
-
-.strength-badge[data-rating="weak"] {
-  background: light-dark(#fae0dd, #682f2c);
-  color: light-dark(#811d18, #ffd1cc);
-}
 
 .random-controls {
   display: flex;

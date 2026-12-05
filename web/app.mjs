@@ -41,8 +41,6 @@ function passwordRow(result){
  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.setAttribute("aria-label","Copied");copy.title="Copied";copy.classList.add("copied");}catch{copy.setAttribute("aria-label","Copy failed");copy.title="Copy failed";copy.classList.remove("copied");}});
  row.append(copy,code);return row;
 }
-const strengthTargets={moderate:50,strong:64};
-
 function panelHeading(title,refresh){
  const heading=document.createElement("h2");
  const button=document.createElement("button");
@@ -56,27 +54,22 @@ function panelHeading(title,refresh){
  return heading;
 }
 
-function formatRange(values,decimals=0){
- const min=Math.min(...values).toFixed(decimals);
- const max=Math.max(...values).toFixed(decimals);
- return min===max?min:min+"–"+max;
-}
-
 function showResults(container,results){
- const lengths=results.map(result=>result.password.length);
- const entropy=results.map(result=>result.entropy);
- const lowest=Math.min(...entropy);
- const rating=lowest>=strengthTargets.strong?"Strong":lowest>=strengthTargets.moderate?"Moderate":"Weak";
+ const blind=results.map(result=>result.blindEntropy);
+ const min=Math.round(Math.min(...blind));
+ const max=Math.round(Math.max(...blind));
+ const avg=Math.round(blind.reduce((sum,bits)=>sum+bits,0)/blind.length);
+ const known=Math.floor(Math.min(...results.map(result=>result.entropy)));
 
  const summary=document.createElement("div");
  summary.className="password-stats";
- summary.innerHTML='<div class="stats-overview"><span>Strength <strong class="strength-badge"></strong></span><details><summary>Details</summary><p>Length <strong class="stats-length"></strong> characters</p><p>Estimated strength <strong class="stats-known"></strong> assuming someone knows how it was generated.</p></details></div>';
- const strength=summary.querySelector(".strength-badge");
- strength.textContent=rating;
- strength.dataset.rating=rating.toLowerCase();
- summary.querySelector("details").open=container.querySelector("details")?.open??false;
- summary.querySelector(".stats-length").textContent=formatRange(lengths);
- summary.querySelector(".stats-known").textContent=formatRange(entropy,1)+" bits";
+ const blindLine=document.createElement("p");
+ blindLine.className="stats-blind";
+ blindLine.textContent=`Entropy: min ${min} bits, max ${max} bits, avg ${avg} bits.`;
+ const knownLine=document.createElement("p");
+ knownLine.className="stats-known";
+ knownLine.textContent=`Minimum ${known} bits of entropy (if attacker knows the scheme).`;
+ summary.append(blindLine,knownLine);
  container.replaceChildren(...results.map(passwordRow),summary);
 }
 function customPanel(){
@@ -116,11 +109,12 @@ function render(){
  }
 }
 $("generate").onclick=render;$("source").onchange=render;
+$("browse").onclick=()=>$("import").click();
 $("import").onchange=async event=>{
  const input=event.currentTarget;
  const files=[...input.files];
  if(!files.length)return;
- input.disabled=true;
+ $("browse").disabled=true;
  $("clear").disabled=true;
  $("import-status").textContent="";
  try {
@@ -139,7 +133,7 @@ $("import").onchange=async event=>{
   $("import-status").textContent=error.message;
  } finally {
   input.value="";
-  input.disabled=false;
+  $("browse").disabled=false;
   $("clear").disabled=false;
  }
 };

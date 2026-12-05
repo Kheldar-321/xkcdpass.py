@@ -9,13 +9,9 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
  await expect(page.locator(".copy-icon")).toHaveCount(60);
  await expect(page.locator(".password-stats")).toHaveCount(8);
- await expect(page.locator(".stats-known").first()).toHaveText("53.6 bits");
- await expect(page.locator(".strength-badge").first()).toHaveText("Moderate");
- await expect(page.locator(".strength-badge").nth(2)).toHaveText("Weak");
- await expect(page.locator(".strength-badge").nth(3)).toHaveText("Strong");
- await expect(page.locator(".stats-known").first()).toBeHidden();
- await page.locator(".password-stats summary").first().click();
- await expect(page.locator(".stats-known").first()).toBeVisible();
+ await expect(page.locator(".stats-known").first()).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
+ await expect(page.locator(".stats-blind").first()).toHaveText(/^Entropy: min \d+ bits, max \d+ bits, avg \d+ bits\.$/);
+ await expect(page.locator(".strength-badge")).toHaveCount(0);
  await expect(page.locator(".password-row").first().locator("button svg")).toHaveCount(1);
  const first=page.locator("article code").first(),password=await first.textContent();
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
@@ -24,7 +20,11 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toContainText("7772 unique active words");
  await page.locator("#source").selectOption("custom");
- await page.locator("#import").setInputFiles({name:"personal.txt",mimeType:"text/plain",buffer:Buffer.from("zzqxx\nZZQXX\nqqzzx\n123\n")});
+ await expect(page.locator("#import")).toBeHidden();
+ const chooserPromise=page.waitForEvent("filechooser");
+ await page.getByRole("button",{name:"Browse for personal word lists"}).click();
+ const chooser=await chooserPromise;
+ await chooser.setFiles({name:"personal.txt",mimeType:"text/plain",buffer:Buffer.from("zzqxx\nZZQXX\nqqzzx\n123\n")});
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  const standard=page.locator("article").first();
@@ -60,7 +60,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  expect(external).toEqual([]);
 });
 
-test("custom random controls and layout",async({page,context})=>{await context.grantPermissions(["clipboard-read","clipboard-write"]);await page.goto("http://127.0.0.1:8765/web/");const panel=page.locator("#custom-random"),rows=panel.locator("code"),slider=panel.locator("#random-length");await expect(rows).toHaveCount(5);await expect(slider).toHaveValue("32");await expect(page.locator("article h2").nth(4)).toHaveText("Custom Random Password Generator");expect(await panel.evaluate(e=>getComputedStyle(e).gridColumn)).toBe("1 / -1");const before=await rows.allTextContents();await slider.evaluate(e=>{e.value="8";e.dispatchEvent(new Event("input",{bubbles:true}));});await expect(panel.locator("output")).toHaveText("8");expect(await rows.allTextContents()).toEqual(before);await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===8)).toBeTruthy();await panel.locator("#random-numbers").uncheck();await panel.locator("#random-symbols").uncheck();expect((await rows.allTextContents()).every(p=>/^[A-Za-z]{8}$/.test(p))).toBeTruthy();await expect(panel.locator(".stats-length")).toHaveText("8");await expect(panel.locator(".stats-known")).toHaveText((8*Math.log2(52)).toFixed(1)+" bits");await expect(panel.locator(".strength-badge")).toHaveText("Weak");await slider.fill("11");await slider.dispatchEvent("change");await expect(panel.locator(".strength-badge")).toHaveText("Moderate");await panel.locator("#random-numbers").check();await panel.locator("#random-symbols").check();await expect(panel.locator(".strength-badge")).toHaveText("Strong");await panel.locator("#random-symbols").uncheck();await slider.fill("128");await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===128)).toBeTruthy();const old=await rows.allTextContents();await panel.getByRole("button",{name:"Refresh Custom Random Password Generator"}).click();expect(await rows.allTextContents()).not.toEqual(old);const pw=await rows.first().textContent();await panel.getByRole("button",{name:"Copy",exact:true}).first().click();await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(pw);await page.locator("#generate").click();await expect(slider).toHaveValue("128");await expect(panel.locator("#random-symbols")).not.toBeChecked();});
+test("custom random controls and layout",async({page,context})=>{await context.grantPermissions(["clipboard-read","clipboard-write"]);await page.goto("http://127.0.0.1:8765/web/");const panel=page.locator("#custom-random"),rows=panel.locator("code"),slider=panel.locator("#random-length");await expect(rows).toHaveCount(5);await expect(slider).toHaveValue("32");await expect(page.locator("article h2").nth(4)).toHaveText("Custom Random Password Generator");expect(await panel.evaluate(e=>getComputedStyle(e).gridColumn)).toBe("1 / -1");const before=await rows.allTextContents();await slider.evaluate(e=>{e.value="8";e.dispatchEvent(new Event("input",{bubbles:true}));});await expect(panel.locator("output")).toHaveText("8");expect(await rows.allTextContents()).toEqual(before);await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===8)).toBeTruthy();await panel.locator("#random-numbers").uncheck();await panel.locator("#random-symbols").uncheck();expect((await rows.allTextContents()).every(p=>/^[A-Za-z]{8}$/.test(p))).toBeTruthy();await expect(panel.locator(".stats-blind")).toHaveText("Entropy: min 46 bits, max 46 bits, avg 46 bits.");await expect(panel.locator(".stats-known")).toHaveText("Minimum 45 bits of entropy (if attacker knows the scheme).");await slider.fill("11");await slider.dispatchEvent("change");await expect(panel.locator(".stats-known")).toHaveText("Minimum 62 bits of entropy (if attacker knows the scheme).");await panel.locator("#random-numbers").check();await panel.locator("#random-symbols").check();await expect(panel.locator(".stats-known")).toHaveText("Minimum 72 bits of entropy (if attacker knows the scheme).");await panel.locator("#random-symbols").uncheck();await slider.fill("128");await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===128)).toBeTruthy();const old=await rows.allTextContents();await panel.getByRole("button",{name:"Refresh Custom Random Password Generator"}).click();expect(await rows.allTextContents()).not.toEqual(old);const pw=await rows.first().textContent();await panel.getByRole("button",{name:"Copy",exact:true}).first().click();await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(pw);await page.locator("#generate").click();await expect(slider).toHaveValue("128");await expect(panel.locator("#random-symbols")).not.toBeChecked();});
 
 test("compact results fit desktop and mobile layouts", async ({page}) => {
  await page.setViewportSize({width:1440,height:900});
@@ -113,9 +113,13 @@ test("section refresh is isolated and header refresh regenerates every section",
 
  const standard=panels.first();
  const lengths=(await standard.locator("code").allTextContents()).map(password=>password.length);
- const min=Math.min(...lengths),max=Math.max(...lengths);
- await expect(standard.locator(".stats-length")).toHaveText(min===max?String(min):min+"–"+max);
- await expect(standard.locator(".stats-known")).toHaveText("53.6 bits");
+ const blindBits=lengths.map(length=>length*Math.log2(94));
+ const min=Math.round(Math.min(...blindBits)),max=Math.round(Math.max(...blindBits));
+ const avg=Math.round(blindBits.reduce((sum,bits)=>sum+bits,0)/blindBits.length);
+ await expect(standard.locator(".stats-blind")).toHaveText(
+  `Entropy: min ${min} bits, max ${max} bits, avg ${avg} bits.`,
+ );
+ await expect(standard.locator(".stats-known")).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
 });
 
 test("legacy remembered words still load and invalid uploads keep the saved list", async ({page}) => {
