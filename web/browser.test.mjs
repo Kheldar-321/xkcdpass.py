@@ -5,7 +5,8 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await page.goto("http://127.0.0.1:8765/web/");
  await expect(page.locator("#status")).toContainText("25785 unique active words");
  await expect(page.locator("article")).toHaveCount(8);
- await expect(page.locator("article code")).toHaveCount(75);
+ await expect(page.locator("article code")).toHaveCount(60);
+ for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
  const first=page.locator("article code").first(),password=await first.textContent();
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(password);
@@ -15,7 +16,8 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#status")).toContainText("2 personal words");
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toContainText("2 unique active words");
- await expect(page.locator("article code")).toHaveCount(75);
+ await expect(page.locator("article code")).toHaveCount(60);
+ for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
  await page.locator("#remember").check();
  await page.reload();
  await expect(page.locator("#status")).toContainText("2 personal words");
@@ -28,7 +30,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("body")).toHaveClass("dark");
  await page.locator("#clear").click();
  await expect(page.locator("#status")).toContainText("0 unique active words");
- await expect(page.locator("article code")).toHaveCount(35);
+ await expect(page.locator("article code")).toHaveCount(20);
  await page.reload();
  await expect(page.locator("#status")).toContainText("0 personal words");
  expect(external).toEqual([]);
