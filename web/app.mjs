@@ -1,6 +1,7 @@
 import {parseWords,combineWords,generate,templates,eligibleWords,generateCustom} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
+const passwordsPerSection=5;
 let custom=[],importedFiles=[];
 const base={original:[],expanded:[]};
 
@@ -77,7 +78,7 @@ function customPanel(){
  panel.innerHTML='<div class="random-controls"><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><label><input id="random-numbers" type="checkbox"> Include numbers</label><label><input id="random-symbols" type="checkbox"> Include symbols</label></div><div class="password-list random-results" role="group" aria-label="Custom random passwords"></div>';
  const length=panel.querySelector("#random-length"),value=panel.querySelector("#random-length-value"),numbers=panel.querySelector("#random-numbers"),symbols=panel.querySelector("#random-symbols"),results=panel.querySelector(".random-results");
  length.value=settings.length;value.textContent=length.value;numbers.checked=settings.numbers;symbols.checked=settings.symbols;
- function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:5},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
+ function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:passwordsPerSection},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
  length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.prepend(panelHeading("Custom Random Password Generator",refresh));refresh();return panel;
 }
 function render(){
@@ -95,7 +96,7 @@ function render(){
   list.className="password-list";
   function refresh(){
    try {
-    showResults(list,Array.from({length:templates[format]?10:5},()=>generate(format,words)));
+    showResults(list,Array.from({length:passwordsPerSection},()=>generate(format,words)));
    } catch(e) {
     list.textContent=e.message;
    }

@@ -5,9 +5,9 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await page.goto("http://127.0.0.1:8765/web/");
  await expect(page.locator("#status")).toContainText("25785 unique active words");
  await expect(page.locator("article")).toHaveCount(8);
- await expect(page.locator("article code")).toHaveCount(60);
- for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
- await expect(page.locator(".copy-icon")).toHaveCount(60);
+ await expect(page.locator("article code")).toHaveCount(40);
+ for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
+ await expect(page.locator(".copy-icon")).toHaveCount(40);
  await expect(page.locator(".password-stats")).toHaveCount(8);
  await expect(page.locator(".stats-known").first()).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
  await expect(page.locator(".stats-blind").first()).toHaveText(/^Entropy: min \d+ bits, max \d+ bits, avg \d+ bits\.$/);
@@ -40,8 +40,8 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(standard.locator("p").first()).toContainText("2768 eligible words");
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
- await expect(page.locator("article code")).toHaveCount(60);
- for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
+ await expect(page.locator("article code")).toHaveCount(40);
+ for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await page.locator("#remember").check();
  await page.reload();
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
