@@ -1,0 +1,103 @@
+import math
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+class PasswordTests(unittest.TestCase):
+    def run_cli(self, *args, words=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            dictionary = ROOT / "xkcdpass.txt"
+            if words is not None:
+                dictionary = pathlib.Path(tmp) / "words.txt"
+                dictionary.write_text(words, encoding="utf-8")
+            return subprocess.run(
+                [sys.executable, str(ROOT / "xkcdpass.py"), "-d",
+                 str(dictionary), *args], capture_output=True, text=True)
+
+    def entropy(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return float(re.search(r"min ([0-9.]+) bits", result.stdout).group(1))
+
+    def test_duplicates_filtering_and_empty_overrides(self):
+        result = self.run_cli("-N", "20", "-n", "3", "-s", "",
+                              "-P", "0", "-p", "0", "-x", "0", "-X", "0",
+                              "-C", "", "-S",
+                              words="apple\nAPPLE\napple\nberry\ncat\nlongword\ncan't\n")
+        self.assertEqual(self.entropy(result), 3.0)
+        passwords = result.stdout.splitlines()[:20]
+        self.assertEqual(len(passwords), 20)
+        for password in passwords:
+            self.assertRegex(password, r"^(Apple|Berry){3}$")
+
+    def test_ascii_dictionary_validation(self):
+        result = self.run_cli("-N", "20", "-n", "1", "-s", "",
+                              "-P", "0", "-x", "0", "-X", "0", "-S",
+                              words="apple\nBerry\nabc12\nfoo bar\nfoo-bar\ncafé\ncan't\n")
+        self.assertEqual(self.entropy(result), 1.0)
+        for password in result.stdout.splitlines()[:20]:
+            self.assertIn(password, ("Apple", "Berry"))
+
+    def test_bundled_dictionary_from_other_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "xkcdpass.py"), "-N", "1", "-D"],
+                cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(str(ROOT / "xkcdpass.txt"), result.stderr)
+
+    def test_missing_explicit_dictionary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_cli("-d", str(pathlib.Path(tmp) / "missing.txt"))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("dictionary file not found", result.stderr)
+
+    def test_templates(self):
+        for template in ("STD", "WSE", "ALT", "STR"):
+            with self.subTest(template=template):
+                result = self.run_cli("-t", template, "-N", "5", "-S")
+                self.assertGreater(self.entropy(result), 0)
+                passwords = result.stdout.splitlines()[:5]
+                self.assertEqual(len(passwords), 5)
+                if template == "WSE":
+                    self.assertTrue(all(len(p) >= 16 for p in passwords))
+
+    def test_std_entropy(self):
+        result = self.run_cli("-t", "STD", "-N", "1", "-S")
+        words = (ROOT / "xkcdpass.txt").read_text().splitlines()
+        eligible = {w.strip().casefold() for w in words
+                    if 4 <= len(w.strip()) <= 6 and w.strip().isascii() and w.strip().isalpha()}
+        expected = 3 * math.log2(len(eligible)) + math.log2(100 * 11 * 9)
+        self.assertAlmostEqual(self.entropy(result), expected, delta=0.051)
+
+    def test_biased_symbol_alphabet(self):
+        result = self.run_cli("-N", "1", "-n", "1", "-s", "!!?",
+                              "-P", "0", "-x", "0", "-X", "0", "-S",
+                              words="apple\nberry\n")
+        self.assertAlmostEqual(self.entropy(result), 1 + math.log2(1.5), delta=0.051)
+
+    def test_adaptive_padding(self):
+        args = ("-N", "1", "-n", "1", "-s", "", "-P", "0",
+                "-T", "adapt", "-C", "!?", "-S")
+        self.assertEqual(self.entropy(self.run_cli(*args, "-l", "5", words="apple\n")), 0)
+        self.assertEqual(self.entropy(self.run_cli(*args, "-l", "8", words="apple\n")), 1)
+
+    def test_invalid_arguments(self):
+        for args in (("-N", "0"), ("-n", "-1"), ("-m", "0"),
+                     ("-m", "8", "-M", "4"), ("-P", "-1")):
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("error:", result.stderr.lower())
+
+    def test_empty_dictionary(self):
+        result = self.run_cli(words="cat\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No eligible dictionary words", result.stderr)
+
+if __name__ == "__main__":
+    unittest.main()
