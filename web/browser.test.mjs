@@ -4,8 +4,8 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  const external=[];page.on("request",r=>{if(!r.url().startsWith("http://127.0.0.1:8765/"))external.push(r.url());});
  await page.goto("http://127.0.0.1:8765/web/");
  await expect(page.locator("#status")).toContainText("25785 unique active words");
- await expect(page.locator("article")).toHaveCount(7);
- await expect(page.locator("article code")).toHaveCount(70);
+ await expect(page.locator("article")).toHaveCount(8);
+ await expect(page.locator("article code")).toHaveCount(75);
  const first=page.locator("article code").first(),password=await first.textContent();
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(password);
@@ -15,7 +15,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#status")).toContainText("2 personal words");
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toContainText("2 unique active words");
- await expect(page.locator("article code")).toHaveCount(70);
+ await expect(page.locator("article code")).toHaveCount(75);
  await page.locator("#remember").check();
  await page.reload();
  await expect(page.locator("#status")).toContainText("2 personal words");
@@ -28,8 +28,10 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("body")).toHaveClass("dark");
  await page.locator("#clear").click();
  await expect(page.locator("#status")).toContainText("0 unique active words");
- await expect(page.locator("article code")).toHaveCount(30);
+ await expect(page.locator("article code")).toHaveCount(35);
  await page.reload();
  await expect(page.locator("#status")).toContainText("0 personal words");
  expect(external).toEqual([]);
 });
+
+test("custom random controls and layout",async({page,context})=>{await context.grantPermissions(["clipboard-read","clipboard-write"]);await page.goto("http://127.0.0.1:8765/web/");const panel=page.locator("#custom-random"),rows=panel.locator("code"),slider=panel.locator("#random-length");await expect(rows).toHaveCount(5);await expect(slider).toHaveValue("32");await expect(page.locator("article h2").nth(4)).toHaveText("Custom Random Password Generator");expect(await panel.evaluate(e=>getComputedStyle(e).gridColumn)).toBe("1 / -1");const before=await rows.allTextContents();await slider.evaluate(e=>{e.value="8";e.dispatchEvent(new Event("input",{bubbles:true}));});await expect(panel.locator("output")).toHaveText("8");expect(await rows.allTextContents()).toEqual(before);await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===8)).toBeTruthy();await panel.locator("#random-numbers").uncheck();await panel.locator("#random-symbols").uncheck();expect((await rows.allTextContents()).every(p=>/^[A-Za-z]{8}$/.test(p))).toBeTruthy();await expect(panel.locator("small").first()).toHaveText((8*Math.log2(52)).toFixed(1)+" bits");await slider.fill("128");await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===128)).toBeTruthy();const old=await rows.allTextContents();await panel.locator("#random-refresh").click();expect(await rows.allTextContents()).not.toEqual(old);const pw=await rows.first().textContent();await panel.getByRole("button",{name:"Copy",exact:true}).first().click();await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(pw);await page.locator("#generate").click();await expect(slider).toHaveValue("128");await expect(panel.locator("#random-symbols")).not.toBeChecked();});
