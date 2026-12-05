@@ -1,7 +1,16 @@
-import {parseWords,combineWords,generate,templates,eligibleWords,generateCustom} from "./generator.mjs";
+import {parseWords,combineWords,generate,templates,generateCustom} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
 const passwordsPerSection=5;
+const sectionLabels={
+ STD:{title:"Standard",description:"Standard recommended strength"},
+ ALT:{title:"Alternate",description:"Alternate format (no delimiters)"},
+ WSE:{title:"Windows Server Essentials",description:"Compliant with Windows Server Essentials length and complexity rules"},
+ STR:{title:"Strict 56bit",description:"Minimum 56 bits of entropy, even if attacker knows the scheme"},
+ ALNUM64:{title:"64 Alpha Numeric Chars",description:"64 random digits and uppercase and lowercase letters"},
+ ASCII64:{title:"64 ASCII Chars",description:"64 random ASCII characters"},
+ ASCII128:{title:"128 ASCII Chars",description:"128 random ASCII characters"},
+};
 let custom=[],importedFiles=[];
 const base={original:[],expanded:[]};
 
@@ -72,6 +81,7 @@ function showResults(container,results){
  knownLine.textContent=`Minimum ${known} bits of entropy (if attacker knows the scheme).`;
  summary.append(blindLine,knownLine);
  container.replaceChildren(...results.map(passwordRow),summary);
+ return known;
 }
 function customPanel(){
  const panel=document.createElement("article");panel.id="custom-random";panel.className="wide-panel";
@@ -89,21 +99,28 @@ function render(){
  $("imported-files").hidden=custom.length===0;
  $("personal-source-hint").hidden=custom.length===0||!Object.hasOwn(base,$("source").value);
  $("panels").replaceChildren();
- for(const format of ["STD","ALT","WSE","STR","ALNUM64","ASCII64","ASCII128"]){
+ for(const [format,{title,description}] of Object.entries(sectionLabels)){
   if(format==="ALNUM64")$("panels").append(customPanel());
   const panel=document.createElement("article");
+  const subtitle=document.createElement("p");
+  subtitle.className="section-description";
+  subtitle.textContent=description;
   const list=document.createElement("div");
   list.className="password-list";
   function refresh(){
    try {
-    showResults(list,Array.from({length:passwordsPerSection},()=>generate(format,words)));
+    const known=showResults(list,Array.from({length:passwordsPerSection},()=>generate(format,words)));
+    if(format==="STR" && known<56){
+     subtitle.textContent=`Minimum ${known} bits of entropy with the selected dictionary (below the 56-bit target)`;
+    }
+    if(!templates[format])subtitle.textContent=`${description} (${known} bits of entropy)`;
    } catch(e) {
+    if(format==="STR")subtitle.textContent="56-bit target (requires eligible words)";
     list.textContent=e.message;
    }
   }
-  panel.append(panelHeading(format,refresh));
+  panel.append(panelHeading(title,refresh),subtitle);
   if(format==="ASCII128")panel.className="wide-panel";
-  if(templates[format]){const count=eligibleWords(words,templates[format]).length;const info=document.createElement("p");info.textContent=count+" eligible words"+(count<1000?" — small pool; reduced security":"");panel.append(info);}
   refresh();
   panel.append(list);
   $("panels").append(panel);
