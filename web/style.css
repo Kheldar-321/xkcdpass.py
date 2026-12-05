@@ -112,8 +112,15 @@ article p {
 
 article h2 {
   display: flex;
+  font-size: 18px;
   align-items: center;
   gap: 4px;
+}
+
+.refresh-icon { flex-shrink: 0; }
+
+.section-description {
+  color: color-mix(in srgb, CanvasText 78%, Canvas);
 }
 
 .password-stats {

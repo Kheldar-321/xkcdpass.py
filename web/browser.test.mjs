@@ -5,6 +5,20 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await page.goto("http://127.0.0.1:8765/web/");
  await expect(page.locator("#status")).toContainText("25785 unique active words");
  await expect(page.locator("article")).toHaveCount(8);
+ await expect(page.locator("article h2")).toHaveText([
+  "Standard","Alternate","Windows Server Essentials","Strict 56bit",
+  "Custom Random Password Generator","64 Alpha Numeric Chars","64 ASCII Chars","128 ASCII Chars",
+ ]);
+ await expect(page.locator(".section-description")).toHaveText([
+  "Standard recommended strength",
+  "Alternate format (no delimiters)",
+  "Compliant with Windows Server Essentials length and complexity rules",
+  "Minimum 56 bits of entropy, even if attacker knows the scheme",
+  "64 random digits and uppercase and lowercase letters (381 bits of entropy)",
+  "64 random ASCII characters (419 bits of entropy)",
+  "128 random ASCII characters (838 bits of entropy)",
+ ]);
+ await expect(page.locator("article").filter({hasText:"eligible words"})).toHaveCount(0);
  await expect(page.locator("article code")).toHaveCount(40);
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await expect(page.locator(".copy-icon")).toHaveCount(40);
@@ -28,16 +42,17 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  const standard=page.locator("article").first();
- await expect(standard.locator("p").first()).toContainText("2 eligible words");
+ await expect(standard.locator(".stats-known")).toContainText("Minimum 16 bits");
+ const strict=page.locator("article").filter({has:page.getByRole("heading",{name:/^Strict 56bit/})});
+ await expect(strict.locator(".section-description")).toContainText("below the 56-bit target");
  expect((await standard.locator("code").allTextContents()).every(password=>/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toHaveText("Original · 7772 unique active words.");
- await expect(standard.locator("p").first()).toContainText("2766 eligible words");
+ await expect(standard.locator(".stats-known")).toContainText("Minimum 47 bits");
  expect((await standard.locator("code").allTextContents()).every(password=>!/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await page.locator("#source").selectOption("original-personal");
  await expect(page.locator("#status")).toHaveText("Original + personal · 7774 unique active words.");
- await expect(standard.locator("p").first()).toContainText("2768 eligible words");
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  await expect(page.locator("article code")).toHaveCount(40);
