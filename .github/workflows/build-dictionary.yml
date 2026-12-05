@@ -1,0 +1,32 @@
+name: Build expanded dictionary
+on:
+  push:
+    branches: [expand-dictionary]
+    paths: ['.github/workflows/build-dictionary.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download pinned source
+        run: curl --fail --location --retry 3 'https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz' -o scowl.tar.gz
+      - name: Build and validate
+        run: |
+          python tools/build_dictionary.py scowl.tar.gz
+          python xkcdpass.py --wordlist expanded -t STR -N 10 -S
+          python xkcdpass.py --wordlist original -t STD -N 10 -S
+          python -m unittest discover -s tests
+          git diff --exit-code -- xkcdpass.txt
+      - name: Commit generated files
+        if: github.ref == 'refs/heads/expand-dictionary'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add xkcdpass-expanded.txt SCOWL-Copyright.txt
+          git diff --cached --quiet || (git commit -m 'Build expanded dictionary from pinned SCOWL release' && git push)
