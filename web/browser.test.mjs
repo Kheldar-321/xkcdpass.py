@@ -10,9 +10,12 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator(".copy-icon")).toHaveCount(60);
  await expect(page.locator(".password-stats")).toHaveCount(8);
  await expect(page.locator(".stats-known").first()).toHaveText("53.6 bits");
- await expect(page.locator(".strength-badge").first()).toHaveText("Good");
- await expect(page.locator(".strength-badge").nth(2)).toHaveText("Below target");
- await expect(page.locator("footer")).toContainText("knows the generator’s settings");
+ await expect(page.locator(".strength-badge").first()).toHaveText("Moderate");
+ await expect(page.locator(".strength-badge").nth(2)).toHaveText("Weak");
+ await expect(page.locator(".strength-badge").nth(3)).toHaveText("Strong");
+ await expect(page.locator(".stats-known").first()).toBeHidden();
+ await page.locator(".password-stats summary").first().click();
+ await expect(page.locator(".stats-known").first()).toBeVisible();
  await expect(page.locator(".password-row").first().locator("button svg")).toHaveCount(1);
  const first=page.locator("article code").first(),password=await first.textContent();
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
@@ -20,15 +23,28 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.getByRole("button",{name:"Copied",exact:true})).toHaveCount(1);
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toContainText("7772 unique active words");
- await page.locator("#import").setInputFiles({name:"personal.txt",mimeType:"text/plain",buffer:Buffer.from("apple\nAPPLE\npears\n123\n")});
- await expect(page.locator("#status")).toContainText("2 personal words");
  await page.locator("#source").selectOption("custom");
- await expect(page.locator("#status")).toContainText("2 unique active words");
+ await page.locator("#import").setInputFiles({name:"personal.txt",mimeType:"text/plain",buffer:Buffer.from("zzqxx\nZZQXX\nqqzzx\n123\n")});
+ await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
+ await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
+ const standard=page.locator("article").first();
+ await expect(standard.locator("p").first()).toContainText("2 eligible words");
+ expect((await standard.locator("code").allTextContents()).every(password=>/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
+ await page.locator("#source").selectOption("original");
+ await expect(page.locator("#status")).toHaveText("Original · 7772 unique active words.");
+ await expect(standard.locator("p").first()).toContainText("2766 eligible words");
+ expect((await standard.locator("code").allTextContents()).every(password=>!/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
+ await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
+ await page.locator("#source").selectOption("original-personal");
+ await expect(page.locator("#status")).toHaveText("Original + personal · 7774 unique active words.");
+ await expect(standard.locator("p").first()).toContainText("2768 eligible words");
+ await page.locator("#source").selectOption("custom");
+ await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  await expect(page.locator("article code")).toHaveCount(60);
  for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
  await page.locator("#remember").check();
  await page.reload();
- await expect(page.locator("#status")).toContainText("2 personal words");
+ await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await page.locator("#source").selectOption("custom");
  const downloadPromise=page.waitForEvent("download");
  await page.locator("#export").click();
@@ -40,11 +56,11 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#status")).toContainText("0 unique active words");
  await expect(page.locator("article code")).toHaveCount(20);
  await page.reload();
- await expect(page.locator("#status")).toContainText("0 personal words");
+ await expect(page.locator("#imported-files")).toBeHidden();
  expect(external).toEqual([]);
 });
 
-test("custom random controls and layout",async({page,context})=>{await context.grantPermissions(["clipboard-read","clipboard-write"]);await page.goto("http://127.0.0.1:8765/web/");const panel=page.locator("#custom-random"),rows=panel.locator("code"),slider=panel.locator("#random-length");await expect(rows).toHaveCount(5);await expect(slider).toHaveValue("32");await expect(page.locator("article h2").nth(4)).toHaveText("Custom Random Password Generator");expect(await panel.evaluate(e=>getComputedStyle(e).gridColumn)).toBe("1 / -1");const before=await rows.allTextContents();await slider.evaluate(e=>{e.value="8";e.dispatchEvent(new Event("input",{bubbles:true}));});await expect(panel.locator("output")).toHaveText("8");expect(await rows.allTextContents()).toEqual(before);await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===8)).toBeTruthy();await panel.locator("#random-numbers").uncheck();await panel.locator("#random-symbols").uncheck();expect((await rows.allTextContents()).every(p=>/^[A-Za-z]{8}$/.test(p))).toBeTruthy();await expect(panel.locator(".stats-length")).toHaveText("8");await expect(panel.locator(".stats-known")).toHaveText((8*Math.log2(52)).toFixed(1)+" bits");await expect(panel.locator(".stats-blind")).toHaveText((8*Math.log2(52)).toFixed(1)+" bits");await expect(panel.locator(".strength-badge")).toHaveText("Below target");await slider.fill("128");await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===128)).toBeTruthy();const old=await rows.allTextContents();await panel.getByRole("button",{name:"Refresh Custom Random Password Generator"}).click();expect(await rows.allTextContents()).not.toEqual(old);const pw=await rows.first().textContent();await panel.getByRole("button",{name:"Copy",exact:true}).first().click();await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(pw);await page.locator("#generate").click();await expect(slider).toHaveValue("128");await expect(panel.locator("#random-symbols")).not.toBeChecked();});
+test("custom random controls and layout",async({page,context})=>{await context.grantPermissions(["clipboard-read","clipboard-write"]);await page.goto("http://127.0.0.1:8765/web/");const panel=page.locator("#custom-random"),rows=panel.locator("code"),slider=panel.locator("#random-length");await expect(rows).toHaveCount(5);await expect(slider).toHaveValue("32");await expect(page.locator("article h2").nth(4)).toHaveText("Custom Random Password Generator");expect(await panel.evaluate(e=>getComputedStyle(e).gridColumn)).toBe("1 / -1");const before=await rows.allTextContents();await slider.evaluate(e=>{e.value="8";e.dispatchEvent(new Event("input",{bubbles:true}));});await expect(panel.locator("output")).toHaveText("8");expect(await rows.allTextContents()).toEqual(before);await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===8)).toBeTruthy();await panel.locator("#random-numbers").uncheck();await panel.locator("#random-symbols").uncheck();expect((await rows.allTextContents()).every(p=>/^[A-Za-z]{8}$/.test(p))).toBeTruthy();await expect(panel.locator(".stats-length")).toHaveText("8");await expect(panel.locator(".stats-known")).toHaveText((8*Math.log2(52)).toFixed(1)+" bits");await expect(panel.locator(".strength-badge")).toHaveText("Weak");await slider.fill("11");await slider.dispatchEvent("change");await expect(panel.locator(".strength-badge")).toHaveText("Moderate");await panel.locator("#random-numbers").check();await panel.locator("#random-symbols").check();await expect(panel.locator(".strength-badge")).toHaveText("Strong");await panel.locator("#random-symbols").uncheck();await slider.fill("128");await slider.dispatchEvent("change");expect((await rows.allTextContents()).every(p=>p.length===128)).toBeTruthy();const old=await rows.allTextContents();await panel.getByRole("button",{name:"Refresh Custom Random Password Generator"}).click();expect(await rows.allTextContents()).not.toEqual(old);const pw=await rows.first().textContent();await panel.getByRole("button",{name:"Copy",exact:true}).first().click();await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(pw);await page.locator("#generate").click();await expect(slider).toHaveValue("128");await expect(panel.locator("#random-symbols")).not.toBeChecked();});
 
 test("compact results fit desktop and mobile layouts", async ({page}) => {
  await page.setViewportSize({width:1440,height:900});
@@ -99,8 +115,19 @@ test("section refresh is isolated and header refresh regenerates every section",
  const lengths=(await standard.locator("code").allTextContents()).map(password=>password.length);
  const min=Math.min(...lengths),max=Math.max(...lengths);
  await expect(standard.locator(".stats-length")).toHaveText(min===max?String(min):min+"–"+max);
- const blindMin=(min*Math.log2(94)).toFixed(1),blindMax=(max*Math.log2(94)).toFixed(1);
- await expect(standard.locator(".stats-blind")).toHaveText(
-  (blindMin===blindMax?blindMin:blindMin+"–"+blindMax)+" bits",
- );
+ await expect(standard.locator(".stats-known")).toHaveText("53.6 bits");
+});
+
+test("legacy remembered words still load and invalid uploads keep the saved list", async ({page}) => {
+ await page.addInitScript(()=>localStorage.setItem("xkcdpass.custom.v1","apple\npears"));
+ await page.goto("http://127.0.0.1:8765/web/");
+ await page.locator("#source").selectOption("custom");
+ await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
+ await expect(page.locator("#imported-files")).toHaveText("2 personal words.");
+ await page.locator("#import").setInputFiles({
+  name:"empty.txt",mimeType:"text/plain",buffer:Buffer.from("123\n"),
+ });
+ await expect(page.locator("#import-status")).toHaveText("empty.txt has no usable words.");
+ await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
+ await expect(page.locator("#imported-files")).toHaveText("2 personal words.");
 });
