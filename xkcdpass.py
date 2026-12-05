@@ -144,76 +144,31 @@ def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
     sys.stderr.write("ERROR:The minimum length cannot be 0\n")
     sys.exit(1)
   words = []
+  seen = set()
   with open(dictionary) as wordlist:
     for line in wordlist:
       new_word = line.strip()
       if not "'" in new_word:
         if len(new_word) <= word_len_max:
           if len(new_word) >= word_len_min:
-            words.append(new_word)
-  wordlist = rng.choices(words, k = num_words)
-  return wordlist
+            key = new_word.casefold()
+            if key not in seen:
+              seen.add(key)
+              words.append(new_word)
+  if not words:
+    sys.exit('ERROR: No eligible dictionary words')
+  return rng.choices(words, k = num_words), len(words)
 
-def get_crypto_value(passwd):
-  possible_symbols = 26
-  if case_trans != 'upper' and case_trans != 'lower':
-    possible_symbols = int(possible_symbols) + 26
-  if pad_digits_pre != 0 or pad_digits_post != 0:
-    possible_symbols = int(possible_symbols) + 10
-  if padding_chars != "" or separators != "":
-    comblist = padding_chars + separators
-    uniq = []
-    for symbol in comblist:
-      if not symbol in uniq:
-        uniq.append(symbol)
-    possible_symbols = int(possible_symbols) + int(len(uniq))
-  length = len(passwd)
-  strength = round(math.log2( possible_symbols ** length ))
-  return strength
-
-def get_min_crypto_values():
-  if case_trans == 'upper' or case_trans == 'lower':
-    letter_syms = 26 ** ( num_words * word_len_min )
-  if case_trans == 'capitalize':
-    lower_syms = 26 ** (( num_words * word_len_min ) - num_words )
-    upper_syms = 26 ** num_words
-    letter_syms = lower_syms + upper_syms
-  if case_trans == 'alternating':
-    num_words_upper = int( num_words / 2 )
-    if ( num_words % 2 ) == 0:
-      num_words_lower = num_words_upper
-    else:
-      num_words_lower = num_words_upper + 1
-    lower_syms = 26 ** ( num_words_lower * word_len_min )
-    upper_syms = 26 ** ( num_words_upper * word_len_min )
-    letter_syms = lower_syms + upper_syms
-  # We don't know what's in the dictionary, lump as-is with random
-  if case_trans == 'random' or case_trans == 'as-is':
-    letter_syms = 52 ** ( num_words * word_len_min )
-  if pad_digits_pre != 0 or pad_digits_post != 0:
-    digit_syms = 10 ** ( pad_digits_pre + pad_digits_post )
-  num_syms = len(separators)
-  if num_syms == 1:
-    sepr_syms = 1
-  else:
-    count_syms = num_words
-    if pad_digits_pre != 0:
-      count_syms = count_syms + 1
-    if pad_digits_post != 0:
-      count_syms = count_syms + 1
-    sepr_syms = num_syms ** count_syms
-  num_pads = len(padding_chars)
-  if padding_type == 'fixed':
-    if padding_chars_pre != 0 or padding_chars_post != 0:
-      pad_syms = num_pads ** ( padding_chars_pre + padding_chars_post )
-    else:
-      pad_syms = 0
-  else:
-    # fixed
-    min_pw_len = ( num_words * word_len_min ) + pad_digits_pre + pad_digits_post
-    pad_syms = num_pads ** ( pad_to_length - min_pw_len )
-  total_syms = letter_syms + digit_syms + sepr_syms + pad_syms
-  strength = round(math.log2( total_syms ))
+def get_crypto_value(word_count, padding_used):
+  # Estimate entropy of independent random choices, not character length.
+  # Reused separators and padding characters each count only once.
+  # Random capitalization is deliberately omitted for a conservative estimate.
+  strength = num_words * math.log2(word_count)
+  strength += (pad_digits_pre + pad_digits_post) * math.log2(10)
+  if separators:
+    strength += math.log2(len(separators) / max(separators.count(c) for c in set(separators)))
+  if padding_used and padding_chars:
+    strength += math.log2(len(padding_chars) / max(padding_chars.count(c) for c in set(padding_chars)))
   return strength
 
 parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
@@ -311,7 +266,7 @@ parser.add_argument("-D", "--debug",
                     help="Print debug messages to stderr.",
                     action="store_true")
 parser.add_argument("-S", "--strength",
-                    help="Show minimum entropy if attacker knows scheme.",
+                    help="Show random-choice entropy estimate for a known scheme.",
                     action="store_true")
 args = parser.parse_args()
 
@@ -397,7 +352,7 @@ pcount = 1
 while pcount <= passcount:
 
   # Wordlist
-  wordlist = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
+  wordlist, word_count = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
   pcount += 1
   transwordlist = set_case_trans(case_trans, wordlist)
 
@@ -462,9 +417,9 @@ while pcount <= passcount:
     tempout = tempout + padpost
   print(tempout)
   if VERBOSE == True or SHOW_STRENGTH == True:
-    entropy = get_crypto_value(tempout)
+    entropy = get_crypto_value(word_count, bool(padpre or padpost))
     if DEBUG == True:
-      sys.stderr.write("Entropy: " + str(entropy) + " bits\n\n")
+      sys.stderr.write("Entropy: " + format(entropy, ".1f") + " bits\n\n")
     ENTROPY.append(entropy)
 
 if VERBOSE == True or SHOW_STRENGTH == True:
@@ -473,10 +428,9 @@ if VERBOSE == True or SHOW_STRENGTH == True:
   mine = ENTROPY[0]
   maxe = ENTROPY[top]
   avge = sum(ENTROPY) / len(ENTROPY)
-  print("\nEntropy: min " + str(mine) + " bits, max " + str(maxe) + " bits, avg " + str(round(avge)) + " bits.")
+  print(f"\nRandom-choice entropy estimate: min {mine:.1f} bits, max {maxe:.1f} bits, avg {avge:.1f} bits.")
 
 if SHOW_STRENGTH == True:
-  strength = get_min_crypto_values()
-  print("Minimum " + str(strength) + " bits of entropy (if attacker knows the scheme).")
+  print('Estimate assumes the attacker knows the dictionary and scheme; ambiguous output formatting may reduce actual entropy.')
 
 # End
