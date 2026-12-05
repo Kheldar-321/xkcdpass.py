@@ -2,3 +2,5 @@
 #panels article:last-child{grid-column:1/-1}#panels article small{white-space:nowrap}#panels article button{flex-shrink:0}@media(max-width:650px){#panels{grid-template-columns:minmax(0,1fr)}main{padding:12px}}
 
 :root{font-size:14px}h2{font-size:16px}code{font:13px/1.4 monospace}button{font-size:12px;padding:5px 9px}small{font-size:11px}section,article{padding:12px;margin:8px 0}article div{margin:5px 0;gap:6px}#panels{gap:10px}h2{margin:0 0 8px}article p{margin:6px 0}
+
+#panels article:nth-child(n+5) div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 0;margin:0}#panels article:nth-child(n+5) div+div{border-top:1px solid GrayText}#panels article:nth-child(n+5) code{grid-column:1/-1;min-width:0;white-space:normal;overflow-wrap:anywhere}#panels article:nth-child(n+5) small{justify-self:start}#panels article:nth-child(n+5) button{justify-self:end}
