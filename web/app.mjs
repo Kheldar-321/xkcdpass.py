@@ -27,7 +27,7 @@ function render(){
   if(format==="ALNUM64")$("panels").append(customPanel());
   const panel=document.createElement("article"),h=document.createElement("h2");h.textContent=format;panel.append(h);
   if(templates[format]){const count=eligibleWords(words,templates[format]).length;const info=document.createElement("p");info.textContent=count+" eligible words"+(count<1000?" — small pool; reduced security":"");panel.append(info);}
-  for(let i=0;i<10;i++){try{panel.append(passwordRow(generate(format,words)));}catch(e){const p=document.createElement("p");p.textContent=e.message;panel.append(p);break;}}
+  for(let i=0;i<(templates[format]?10:5);i++){try{panel.append(passwordRow(generate(format,words)));}catch(e){const p=document.createElement("p");p.textContent=e.message;panel.append(p);break;}}
   $("panels").append(panel);
  }
 }
