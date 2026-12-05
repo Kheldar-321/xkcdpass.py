@@ -1,18 +1,47 @@
 import {parseWords,combineWords,generate,templates,eligibleWords,generateCustom} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
-let custom=[],base={original:[],expanded:[]},ready=false;
-try{const saved=localStorage.getItem(key);if(saved!==null){custom=parseWords(saved);$("remember").checked=true;}}catch{}
-function persist(){try{if($("remember").checked)localStorage.setItem(key,custom.join("\n"));else localStorage.removeItem(key);}catch{$("status").textContent+=" Browser storage unavailable.";}}
-function active(){return combineWords(base[$("source").value]||[],custom);}
+let custom=[],importedFiles=[];
+const base={original:[],expanded:[]};
+
+try {
+ const saved=localStorage.getItem(key);
+ if(saved!==null){
+  // Earlier versions stored a plain word list under the same key.
+  const remembered=saved.startsWith("{")?JSON.parse(saved):{words:saved,files:[]};
+  custom=parseWords(remembered.words);
+  importedFiles=remembered.files.filter(name=>typeof name==="string");
+  $("remember").checked=true;
+ }
+} catch {}
+
+function persist(){
+ try {
+  if($("remember").checked){
+   localStorage.setItem(key,JSON.stringify({words:custom.join("\n"),files:importedFiles}));
+  } else {
+   localStorage.removeItem(key);
+  }
+ } catch {
+  $("import-status").textContent="Browser storage unavailable.";
+ }
+}
+
+function active(){
+ const source=$("source").value;
+ if(source==="custom")return custom;
+ if(source==="expanded-personal")return combineWords(base.expanded,custom);
+ if(source==="original-personal")return combineWords(base.original,custom);
+ return base[source];
+}
 let settings={length:32,numbers:true,symbols:true};
 function passwordRow(result){
  const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button");
- row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
+ row.className="password-row";code.textContent=result.password;copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.setAttribute("aria-label","Copied");copy.title="Copied";copy.classList.add("copied");}catch{copy.setAttribute("aria-label","Copy failed");copy.title="Copy failed";copy.classList.remove("copied");}});
  row.append(copy,code);return row;
 }
-const strengthTargets={blind:78,known:52};
+const strengthTargets={moderate:50,strong:64};
 
 function panelHeading(title,refresh){
  const heading=document.createElement("h2");
@@ -35,20 +64,19 @@ function formatRange(values,decimals=0){
 
 function showResults(container,results){
  const lengths=results.map(result=>result.password.length);
- const blind=results.map(result=>result.blindEntropy);
- const known=results.map(result=>result.entropy);
- const meetsTargets=Math.min(...blind)>=strengthTargets.blind && Math.min(...known)>=strengthTargets.known;
+ const entropy=results.map(result=>result.entropy);
+ const lowest=Math.min(...entropy);
+ const rating=lowest>=strengthTargets.strong?"Strong":lowest>=strengthTargets.moderate?"Moderate":"Weak";
 
  const summary=document.createElement("div");
  summary.className="password-stats";
- summary.setAttribute("role","status");
- summary.innerHTML='<h3>Statistics</h3><p class="stats-overview">Length <strong class="stats-length"></strong> <span>Strength <strong class="strength-badge"></strong></span></p><p class="stats-entropy">Estimated entropy <strong class="stats-blind"></strong> blind <strong class="stats-known"></strong> with full knowledge</p>';
- summary.querySelector(".stats-length").textContent=formatRange(lengths);
+ summary.innerHTML='<div class="stats-overview"><span>Strength <strong class="strength-badge"></strong></span><details><summary>Details</summary><p>Length <strong class="stats-length"></strong> characters</p><p>Estimated strength <strong class="stats-known"></strong> assuming someone knows how it was generated.</p></details></div>';
  const strength=summary.querySelector(".strength-badge");
- strength.textContent=meetsTargets?"Good":"Below target";
- strength.dataset.meetsTargets=meetsTargets;
- summary.querySelector(".stats-blind").textContent=formatRange(blind,1)+" bits";
- summary.querySelector(".stats-known").textContent=formatRange(known,1)+" bits";
+ strength.textContent=rating;
+ strength.dataset.rating=rating.toLowerCase();
+ summary.querySelector("details").open=container.querySelector("details")?.open??false;
+ summary.querySelector(".stats-length").textContent=formatRange(lengths);
+ summary.querySelector(".stats-known").textContent=formatRange(entropy,1)+" bits";
  container.replaceChildren(...results.map(passwordRow),summary);
 }
 function customPanel(){
@@ -60,7 +88,12 @@ function customPanel(){
  length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.prepend(panelHeading("Custom Random Password Generator",refresh));refresh();return panel;
 }
 function render(){
- const words=active();$("status").textContent=words.length+" unique active words; "+custom.length+" personal words.";
+ const words=active();
+ const sourceLabel=$("source").selectedOptions[0].textContent;
+ $("status").textContent=sourceLabel+" · "+words.length+" unique active words.";
+ $("imported-files").textContent=custom.length+" personal words"+(importedFiles.length?" from "+importedFiles.join(", "):"")+".";
+ $("imported-files").hidden=custom.length===0;
+ $("personal-source-hint").hidden=custom.length===0||!Object.hasOwn(base,$("source").value);
  $("panels").replaceChildren();
  for(const format of ["STD","ALT","WSE","STR","ALNUM64","ASCII64","ASCII128"]){
   if(format==="ALNUM64")$("panels").append(customPanel());
@@ -83,8 +116,41 @@ function render(){
  }
 }
 $("generate").onclick=render;$("source").onchange=render;
-$("import").onchange=async()=>{try{let incoming=[];for(const f of $("import").files){if(f.size>10000000)throw new Error("File exceeds 10 MB");incoming=combineWords(incoming,parseWords(await f.text()));}custom=combineWords(custom,incoming);render();persist();}catch(e){$("status").textContent=e.message;}finally{$("import").value="";}};
-$("remember").onchange=persist;$("clear").onclick=()=>{custom=[];render();persist();};
+$("import").onchange=async event=>{
+ const input=event.currentTarget;
+ const files=[...input.files];
+ if(!files.length)return;
+ input.disabled=true;
+ $("clear").disabled=true;
+ $("import-status").textContent="";
+ try {
+  let incoming=[];
+  for(const file of files){
+   if(file.size>10000000)throw new Error(file.name+" exceeds 10 MB.");
+   const words=parseWords(await file.text());
+   if(!words.length)throw new Error(file.name+" has no usable words.");
+   incoming=combineWords(incoming,words);
+  }
+  custom=combineWords(custom,incoming);
+  importedFiles=[...new Set([...importedFiles,...files.map(file=>file.name)])];
+  render();
+  persist();
+ } catch(error){
+  $("import-status").textContent=error.message;
+ } finally {
+  input.value="";
+  input.disabled=false;
+  $("clear").disabled=false;
+ }
+};
+$("remember").onchange=persist;
+$("clear").onclick=()=>{
+ custom=[];
+ importedFiles=[];
+ $("import-status").textContent="";
+ render();
+ persist();
+};
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([active().join("\n")+"\n"],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="xkcdpass-active.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $("theme").onclick=()=>{document.body.className=document.body.className==="dark"?"light":"dark";};
-try{for(const [name,path] of [["original","../xkcdpass.txt"],["expanded","../xkcdpass-expanded.txt"]]){const r=await fetch(path);if(!r.ok)throw new Error("Dictionary download failed");base[name]=parseWords(await r.text());}ready=true;render();}catch(e){render();$("status").textContent+=" "+e.message+"; import a local list to continue.";}
+try{for(const [name,path] of [["original","../xkcdpass.txt"],["expanded","../xkcdpass-expanded.txt"]]){const r=await fetch(path);if(!r.ok)throw new Error("Dictionary download failed");base[name]=parseWords(await r.text());}render();}catch(e){render();$("status").textContent+=" "+e.message+"; import a local list to continue.";}
