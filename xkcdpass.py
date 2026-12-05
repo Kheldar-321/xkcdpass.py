@@ -200,6 +200,8 @@ parser.add_argument("-d", "--dictionary",
                     type=str,
                     help="optional wordlist (one word per line)",
                     metavar="PATH")
+parser.add_argument("--wordlist", choices=["original", "expanded"], default=None,
+                    help="Select bundled dictionary (default: original)")
 parser.add_argument("-t", "--template",
                     type=str,
                     choices=['STD', 'WSE', 'ALT', 'STR'],
@@ -271,8 +273,12 @@ parser.add_argument("-S", "--strength",
                     action="store_true")
 args = parser.parse_args()
 
+if args.dictionary is not None and args.wordlist is not None:
+  parser.error("--dictionary and --wordlist cannot be combined")
 if args.dictionary is not None:
   dictionary = args.dictionary
+elif args.wordlist == "expanded":
+  dictionary = os.path.join(os.path.dirname(os.path.realpath(__file__)), "xkcdpass-expanded.txt")
 else:
   dictionary = find_dict()
 if not dictionary or not os.path.isfile(dictionary):
