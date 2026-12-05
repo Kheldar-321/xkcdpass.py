@@ -7,17 +7,26 @@ function persist(){try{if($("remember").checked)localStorage.setItem(key,custom.
 function active(){return combineWords(base[$("source").value]||[],custom);}
 let settings={length:32,numbers:true,symbols:true};
 function passwordRow(result){
- const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button"),bits=document.createElement("small");
- row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";bits.textContent=result.entropy.toFixed(1)+" bits";copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
+ const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button");
+ row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.setAttribute("aria-label","Copied");copy.title="Copied";copy.classList.add("copied");}catch{copy.setAttribute("aria-label","Copy failed");copy.title="Copy failed";copy.classList.remove("copied");}});
- row.append(copy,code,bits);return row;
+ row.append(copy,code);return row;
+}
+function showResults(container, results){
+ const entropy=results.map(result=>result.entropy);
+ const min=Math.min(...entropy).toFixed(1);
+ const max=Math.max(...entropy).toFixed(1);
+ const summary=document.createElement("small");
+ summary.className="entropy-summary";
+ summary.textContent="Estimated entropy: "+(min===max?min:min+"–"+max)+" bits";
+ container.replaceChildren(...results.map(passwordRow),summary);
 }
 function customPanel(){
- const panel=document.createElement("article");panel.id="custom-random";panel.className="full-width long-passwords";
- panel.innerHTML='<h2>Custom Random Password Generator</h2><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><p>Uppercase and lowercase letters always included.</p><label><input id="random-numbers" type="checkbox"> Include numbers</label><label><input id="random-symbols" type="checkbox"> Include symbols</label><button id="random-refresh" type="button">Refresh Passwords</button><section class="random-results" aria-label="Custom random passwords"></section>';
+ const panel=document.createElement("article");panel.id="custom-random";panel.className="wide-panel";
+ panel.innerHTML='<h2>Custom Random Password Generator</h2><div class="random-controls"><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><label><input id="random-numbers" type="checkbox"> Include numbers</label><label><input id="random-symbols" type="checkbox"> Include symbols</label><button id="random-refresh" type="button">Refresh Passwords</button></div><div class="password-list random-results" role="group" aria-label="Custom random passwords"></div>';
  const length=panel.querySelector("#random-length"),value=panel.querySelector("#random-length-value"),numbers=panel.querySelector("#random-numbers"),symbols=panel.querySelector("#random-symbols"),results=panel.querySelector(".random-results");
  length.value=settings.length;value.textContent=length.value;numbers.checked=settings.numbers;symbols.checked=settings.symbols;
- function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;results.replaceChildren(...Array.from({length:5},()=>passwordRow(generateCustom(settings.length,settings.numbers,settings.symbols))));}
+ function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:5},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
  length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.querySelector("#random-refresh").addEventListener("click",refresh);refresh();return panel;
 }
 function render(){
@@ -26,8 +35,16 @@ function render(){
  for(const format of ["STD","ALT","WSE","STR","ALNUM64","ASCII64","ASCII128"]){
   if(format==="ALNUM64")$("panels").append(customPanel());
   const panel=document.createElement("article"),h=document.createElement("h2");h.textContent=format;panel.append(h);
+  if(format==="ASCII128")panel.className="wide-panel";
   if(templates[format]){const count=eligibleWords(words,templates[format]).length;const info=document.createElement("p");info.textContent=count+" eligible words"+(count<1000?" — small pool; reduced security":"");panel.append(info);}
-  for(let i=0;i<(templates[format]?10:5);i++){try{panel.append(passwordRow(generate(format,words)));}catch(e){const p=document.createElement("p");p.textContent=e.message;panel.append(p);break;}}
+  const list=document.createElement("div");
+  list.className="password-list";
+  try {
+   showResults(list,Array.from({length:templates[format]?10:5},()=>generate(format,words)));
+  } catch(e) {
+   list.textContent=e.message;
+  }
+  panel.append(list);
   $("panels").append(panel);
  }
 }
