@@ -1,17 +1,33 @@
-import {parseWords,combineWords,generate,templates,eligibleWords} from "./generator.mjs";
+import {parseWords,combineWords,generate,templates,eligibleWords,generateCustom} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
 let custom=[],base={original:[],expanded:[]},ready=false;
 try{const saved=localStorage.getItem(key);if(saved!==null){custom=parseWords(saved);$("remember").checked=true;}}catch{}
 function persist(){try{if($("remember").checked)localStorage.setItem(key,custom.join("\n"));else localStorage.removeItem(key);}catch{$("status").textContent+=" Browser storage unavailable.";}}
 function active(){return combineWords(base[$("source").value]||[],custom);}
+let settings={length:32,numbers:true,symbols:true};
+function passwordRow(result){
+ const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button"),bits=document.createElement("small");
+ row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";bits.textContent=result.entropy.toFixed(1)+" bits";copy.textContent="Copy";
+ copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.textContent="Copied";}catch{copy.textContent="Copy failed";}});
+ row.append(code,bits,copy);return row;
+}
+function customPanel(){
+ const panel=document.createElement("article");panel.id="custom-random";panel.className="full-width long-passwords";
+ panel.innerHTML='<h2>Custom Random Password Generator</h2><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><p>Uppercase and lowercase letters always included.</p><label><input id="random-numbers" type="checkbox"> Include numbers</label><label><input id="random-symbols" type="checkbox"> Include symbols</label><button id="random-refresh" type="button">Refresh Passwords</button><section class="random-results" aria-label="Custom random passwords"></section>';
+ const length=panel.querySelector("#random-length"),value=panel.querySelector("#random-length-value"),numbers=panel.querySelector("#random-numbers"),symbols=panel.querySelector("#random-symbols"),results=panel.querySelector(".random-results");
+ length.value=settings.length;value.textContent=length.value;numbers.checked=settings.numbers;symbols.checked=settings.symbols;
+ function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;results.replaceChildren(...Array.from({length:5},()=>passwordRow(generateCustom(settings.length,settings.numbers,settings.symbols))));}
+ length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.querySelector("#random-refresh").addEventListener("click",refresh);refresh();return panel;
+}
 function render(){
  const words=active();$("status").textContent=words.length+" unique active words; "+custom.length+" personal words.";
  $("panels").replaceChildren();
  for(const format of ["STD","ALT","WSE","STR","ALNUM64","ASCII64","ASCII128"]){
+  if(format==="ALNUM64")$("panels").append(customPanel());
   const panel=document.createElement("article"),h=document.createElement("h2");h.textContent=format;panel.append(h);
   if(templates[format]){const count=eligibleWords(words,templates[format]).length;const info=document.createElement("p");info.textContent=count+" eligible words"+(count<1000?" — small pool; reduced security":"");panel.append(info);}
-  for(let i=0;i<10;i++){try{const result=generate(format,words),row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button");code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";copy.textContent="Copy";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.textContent="Copied";}catch{copy.textContent="Copy failed";}});const bits=document.createElement("small");bits.textContent=result.entropy.toFixed(1)+" bits";row.append(code,bits,copy);panel.append(row);}catch(e){const p=document.createElement("p");p.textContent=e.message;panel.append(p);break;}}
+  for(let i=0;i<10;i++){try{panel.append(passwordRow(generate(format,words)));}catch(e){const p=document.createElement("p");p.textContent=e.message;panel.append(p);break;}}
   $("panels").append(panel);
  }
 }
