@@ -5,9 +5,10 @@ import {parseWords,combineWords,eligibleWords,generate,templates,alphabets,rando
 const original=parseWords(readFileSync(new URL("../xkcdpass.txt",import.meta.url),"utf8"));
 const expanded=parseWords(readFileSync(new URL("../xkcdpass-expanded.txt",import.meta.url),"utf8"));
 test("dictionary preservation and counts",()=>{
- assert.equal(original.length,7776);assert.equal(expanded.length,25789);
+ // Four legacy hyphenated entries are intentionally excluded by both generators.
+ assert.equal(original.length,7772);assert.equal(expanded.length,25785);
  const set=new Set(expanded);assert.ok(original.every(w=>set.has(w)));
- for(const [name,count] of Object.entries({STD:11091,ALT:11091,WSE:9160,STR:21935}))assert.equal(eligibleWords(expanded,templates[name]).length,count);
+ for(const [name,count] of Object.entries({STD:11090,ALT:11090,WSE:9159,STR:21931}))assert.equal(eligibleWords(expanded,templates[name]).length,count);
 });
 test("custom normalization",()=>{assert.deepEqual(parseWords("\uFEFFApple\r\napple\n PEAR \n123\n café\nfoo-bar"),["apple","pear"]);assert.deepEqual(combineWords(["apple"],["apple","pear"]),["apple","pear"]);});
 test("random index bounds",()=>{for(const n of [1,3,62,94,25789,4294967296])for(let i=0;i<100;i++){const x=randomIndex(n);assert.ok(x>=0&&x<n);}for(const n of [0,-1,1.5,4294967297])assert.throws(()=>randomIndex(n));});
