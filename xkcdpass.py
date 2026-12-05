@@ -132,7 +132,8 @@ def get_pad_digits(num):
   return new_string
 
 def find_dict():
-  common_word_files = ["/usr/share/dict/xkcdpass.txt",
+  common_word_files = [os.path.join(os.path.dirname(os.path.realpath(__file__)), "xkcdpass.txt"),
+                       "/usr/share/dict/xkcdpass.txt",
                        "/usr/share/cracklib/cracklib-dict",
                        "/usr/share/dict/words"]
   for file in common_word_files:
@@ -145,10 +146,10 @@ def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
     sys.exit(1)
   words = []
   seen = set()
-  with open(dictionary) as wordlist:
+  with open(dictionary, encoding="utf-8-sig") as wordlist:
     for line in wordlist:
       new_word = line.strip()
-      if not "'" in new_word:
+      if new_word.isascii() and new_word.isalpha():
         if len(new_word) <= word_len_max:
           if len(new_word) >= word_len_min:
             key = new_word.casefold()
@@ -270,10 +271,12 @@ parser.add_argument("-S", "--strength",
                     action="store_true")
 args = parser.parse_args()
 
-if args.dictionary:
+if args.dictionary is not None:
   dictionary = args.dictionary
 else:
   dictionary = find_dict()
+if not dictionary or not os.path.isfile(dictionary):
+  parser.error("dictionary file not found; specify a valid path with --dictionary")
 
 # Arguments should override templates, so just
 # get set the template values right off the bat
