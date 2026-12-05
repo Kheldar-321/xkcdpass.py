@@ -34,3 +34,10 @@ export function generate(format,words=[]) {
  const entropy=t.n*Math.log2(pool.length)+(t.pre+t.post)*Math.log2(10)+(t.sep?Math.log2(t.sep.length):0)+((t.left+t.right+extra)?Math.log2(t.pad.length):0);
  return {password,entropy,eligible:pool.length};
 }
+
+export function generateCustom(length, numbers=true, symbols=true) {
+ if(!Number.isInteger(length)||length<8||length>128)throw new RangeError("Length must be 8–128");
+ const letters=alphabets.ALNUM64.slice(0,52);
+ const alphabet=letters+(numbers?digits:"")+(symbols?[...alphabets.ASCII64].filter(c=>!alphabets.ALNUM64.includes(c)).join(""):"");
+ return {password:randomString(alphabet,length),entropy:length*Math.log2(alphabet.length)};
+}
