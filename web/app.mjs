@@ -8,9 +8,9 @@ function active(){return combineWords(base[$("source").value]||[],custom);}
 let settings={length:32,numbers:true,symbols:true};
 function passwordRow(result){
  const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button"),bits=document.createElement("small");
- row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";bits.textContent=result.entropy.toFixed(1)+" bits";copy.textContent="Copy";
- copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.textContent="Copied";}catch{copy.textContent="Copy failed";}});
- row.append(code,bits,copy);return row;
+ row.className="password-row";code.textContent=result.password;code.title=result.entropy.toFixed(1)+" estimated bits";bits.textContent=result.entropy.toFixed(1)+" bits";copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
+ copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.setAttribute("aria-label","Copied");copy.title="Copied";copy.classList.add("copied");}catch{copy.setAttribute("aria-label","Copy failed");copy.title="Copy failed";copy.classList.remove("copied");}});
+ row.append(copy,code,bits);return row;
 }
 function customPanel(){
  const panel=document.createElement("article");panel.id="custom-random";panel.className="full-width long-passwords";

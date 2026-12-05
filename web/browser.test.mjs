@@ -7,9 +7,12 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("article")).toHaveCount(8);
  await expect(page.locator("article code")).toHaveCount(60);
  for(const [i,count] of [10,10,10,10,5,5,5,5].entries())await expect(page.locator("article").nth(i).locator("code")).toHaveCount(count);
+ await expect(page.locator(".copy-icon")).toHaveCount(60);
+ await expect(page.locator(".password-row").first().locator("button svg")).toHaveCount(1);
  const first=page.locator("article code").first(),password=await first.textContent();
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(password);
+ await expect(page.getByRole("button",{name:"Copied",exact:true})).toHaveCount(1);
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toContainText("7772 unique active words");
  await page.locator("#import").setInputFiles({name:"personal.txt",mimeType:"text/plain",buffer:Buffer.from("apple\nAPPLE\npears\n123\n")});
