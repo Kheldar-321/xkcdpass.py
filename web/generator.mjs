@@ -22,7 +22,7 @@ export const alphabets={ALNUM64:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 export function generate(format,words=[]) {
  if(Object.hasOwn(alphabets,format)){
   const n=format==="ASCII128"?128:64,a=alphabets[format];
-  return {password:randomString(a,n),entropy:n*Math.log2(a.length)};
+  return randomPassword(a,n);
  }
  const t=templates[format]; if(!t)throw new Error("Unknown format");
  const pool=eligibleWords(words,t); if(!pool.length)throw new Error("No eligible words");
@@ -32,12 +32,18 @@ export function generate(format,words=[]) {
  const extra=Math.max(0,(t.target||0)-password.length);
  password+=pad.repeat(extra);
  const entropy=t.n*Math.log2(pool.length)+(t.pre+t.post)*Math.log2(10)+(t.sep?Math.log2(t.sep.length):0)+((t.left+t.right+extra)?Math.log2(t.pad.length):0);
- return {password,entropy,eligible:pool.length};
+ const blindEntropy=password.length*Math.log2(alphabets.ASCII64.length);
+ return {password,entropy,blindEntropy,eligible:pool.length};
 }
 
 export function generateCustom(length, numbers=true, symbols=true) {
  if(!Number.isInteger(length)||length<8||length>128)throw new RangeError("Length must be 8–128");
  const letters=alphabets.ALNUM64.slice(0,52);
  const alphabet=letters+(numbers?digits:"")+(symbols?[...alphabets.ASCII64].filter(c=>!alphabets.ALNUM64.includes(c)).join(""):"");
- return {password:randomString(alphabet,length),entropy:length*Math.log2(alphabet.length)};
+ return randomPassword(alphabet,length);
+}
+
+function randomPassword(alphabet,length) {
+ const entropy=length*Math.log2(alphabet.length);
+ return {password:randomString(alphabet,length),entropy,blindEntropy:entropy};
 }
