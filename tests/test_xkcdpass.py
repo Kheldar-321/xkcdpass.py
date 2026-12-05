@@ -34,6 +34,28 @@ class PasswordTests(unittest.TestCase):
         for password in passwords:
             self.assertRegex(password, r"^(Apple|Berry){3}$")
 
+    def test_ascii_dictionary_validation(self):
+        result = self.run_cli("-N", "20", "-n", "1", "-s", "",
+                              "-P", "0", "-x", "0", "-X", "0", "-S",
+                              words="apple\nBerry\nabc12\nfoo bar\nfoo-bar\ncafé\ncan't\n")
+        self.assertEqual(self.entropy(result), 1.0)
+        for password in result.stdout.splitlines()[:20]:
+            self.assertIn(password, ("Apple", "Berry"))
+
+    def test_bundled_dictionary_from_other_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "xkcdpass.py"), "-N", "1", "-D"],
+                cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(str(ROOT / "xkcdpass.txt"), result.stderr)
+
+    def test_missing_explicit_dictionary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_cli("-d", str(pathlib.Path(tmp) / "missing.txt"))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("dictionary file not found", result.stderr)
+
     def test_templates(self):
         for template in ("STD", "WSE", "ALT", "STR"):
             with self.subTest(template=template):
@@ -48,7 +70,7 @@ class PasswordTests(unittest.TestCase):
         result = self.run_cli("-t", "STD", "-N", "1", "-S")
         words = (ROOT / "xkcdpass.txt").read_text().splitlines()
         eligible = {w.strip().casefold() for w in words
-                    if 4 <= len(w.strip()) <= 6 and "'" not in w}
+                    if 4 <= len(w.strip()) <= 6 and w.strip().isascii() and w.strip().isalpha()}
         expected = 3 * math.log2(len(eligible)) + math.log2(100 * 11 * 9)
         self.assertAlmostEqual(self.entropy(result), expected, delta=0.051)
 
