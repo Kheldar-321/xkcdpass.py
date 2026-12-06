@@ -92,6 +92,14 @@ function customPanel(){
 let passphraseSettings={...xkpasswdDefaults};
 let passphraseSettingsOpen=false;
 
+function passphraseCountField(name,label){
+ const errorId=`passphrase-${name}-error`;
+ return `<div class="passphrase-count">
+  <label>${label} <input name="${name}" type="number" min="0" max="5" required aria-describedby="${errorId}"></label>
+  <span id="${errorId}" class="passphrase-field-error" aria-live="polite"></span>
+ </div>`;
+}
+
 function xkpasswdPanel(words,title,description){
  const panel=document.createElement("article");
  panel.className="wide-panel";
@@ -120,15 +128,15 @@ function xkpasswdPanel(words,title,description){
       <label>Separator alphabet <input name="separatorAlphabet" type="text" minlength="2" maxlength="20" required></label>
      </fieldset>
      <fieldset><legend>Digits</legend>
-      <label>Leading digits <input name="pre" type="number" min="0" max="5" required></label>
-      <label>Trailing digits <input name="post" type="number" min="0" max="5" required></label>
+      ${passphraseCountField("pre","Leading digits")}
+      ${passphraseCountField("post","Trailing digits")}
      </fieldset>
      <fieldset><legend>Symbol padding</legend>
       <label>Padding type <select name="paddingMode">
        <option value="none">None</option><option value="fixed">Fixed count</option><option value="minimum">Minimum length</option>
       </select></label>
-      <label>Leading symbols <input name="left" type="number" min="0" max="5" required></label>
-      <label>Trailing symbols <input name="right" type="number" min="0" max="5" required></label>
+      ${passphraseCountField("left","Leading symbols")}
+      ${passphraseCountField("right","Trailing symbols")}
       <label>Minimum password length <input name="target" type="number" min="8" max="999" required></label>
       <label>Padding symbol type <select name="paddingSymbolMode">
        <option value="random">Random symbol</option><option value="fixed">Fixed symbol</option><option value="separator">Reuse separator</option>
@@ -148,11 +156,24 @@ function xkpasswdPanel(words,title,description){
  const details=panel.querySelector("details");
  const form=panel.querySelector("form");
  const fields=form.elements;
+ const rangeFields=new Map(Array.from(form.querySelectorAll(".passphrase-count input"),input=>[
+  input,panel.querySelector("#"+input.getAttribute("aria-describedby")),
+ ]));
  const list=panel.querySelector(".password-list");
  const error=panel.querySelector(".passphrase-error");
  panel.querySelector(".section-description").textContent=description;
  details.open=passphraseSettingsOpen;
  details.addEventListener("toggle",()=>{passphraseSettingsOpen=details.open;});
+
+ function updateRangeError(input){
+  const message=rangeFields.get(input);
+  if(!message)return;
+  const invalid=!input.disabled&&!input.validity.valid;
+  const text=invalid?"Enter a whole number between 0 and 5.":"";
+  if(message.textContent!==text)message.textContent=text;
+  if(invalid)input.setAttribute("aria-invalid","true");
+  else input.removeAttribute("aria-invalid");
+ }
 
  function updateFields(){
   const separator=fields.separatorMode.value;
@@ -165,9 +186,11 @@ function xkpasswdPanel(words,title,description){
    paddingAlphabet:padding!=="none"&&symbol==="random",
   };
   for(const [name,show] of Object.entries(visible)){
-   fields[name].parentElement.hidden=!show;
+   const wrapper=fields[name].closest(".passphrase-count")??fields[name].parentElement;
+   wrapper.hidden=!show;
    fields[name].disabled=!show;
   }
+  for(const input of rangeFields.keys())updateRangeError(input);
  }
 
  function fillSettings(){
@@ -189,6 +212,8 @@ function xkpasswdPanel(words,title,description){
   }
  }
 
+ form.addEventListener("input",event=>updateRangeError(event.target));
+ form.addEventListener("invalid",event=>updateRangeError(event.target),true);
  form.addEventListener("change",updateFields);
  form.addEventListener("submit",event=>{
   event.preventDefault();

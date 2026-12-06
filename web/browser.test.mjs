@@ -192,3 +192,35 @@ test("last section starts with XKPasswd defaults and applies and resets its own 
  await expect(panel.getByLabel("Padding type")).toHaveValue("fixed");
  expect((await words.allTextContents()).every(password=>password.length>=24&&password.length<=36)).toBe(true);
 });
+
+test("invalid digit and symbol counts show inline errors and block applying", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const words=panel.locator("code");
+ await expect(words).toHaveCount(5);
+ await panel.locator("summary").click();
+ const previous=await words.allTextContents();
+ for(const label of ["Leading digits","Trailing digits","Leading symbols","Trailing symbols"]){
+  const input=panel.getByLabel(label);
+  const error=panel.locator("#"+await input.getAttribute("aria-describedby"));
+  for(const invalid of ["6","-1","1.5"]){
+   await input.fill(invalid);
+   await expect(error).toHaveText("Enter a whole number between 0 and 5.");
+   await expect(input).toHaveAttribute("aria-invalid","true");
+  }
+  await panel.getByRole("button",{name:"Apply settings"}).click();
+  expect(await words.allTextContents()).toEqual(previous);
+  await input.fill("5");
+  await expect(error).toBeEmpty();
+  await expect(input).not.toHaveAttribute("aria-invalid","true");
+ }
+ const leading=panel.getByLabel("Leading symbols");
+ await leading.fill("6");
+ await panel.getByLabel("Padding type").selectOption("none");
+ await expect(leading).toBeHidden();
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ expect(await words.allTextContents()).not.toEqual(previous);
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await expect(leading).toHaveValue("2");
+ await expect(panel.locator(".passphrase-field-error").filter({hasText:"Enter"})).toHaveCount(0);
+});
