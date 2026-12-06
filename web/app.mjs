@@ -1,4 +1,4 @@
-import {parseWords,combineWords,generate,templates,generateCustom} from "./generator.mjs";
+import {parseWords,combineWords,generate,generateCustom} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
 const passwordsPerSection=5;
@@ -7,9 +7,7 @@ const sectionLabels={
  ALT:{title:"Alternate",description:"Alternate format (no delimiters)"},
  WSE:{title:"Windows Server Essentials",description:"Compliant with Windows Server Essentials length and complexity rules"},
  STR:{title:"Strict 56bit",description:"Minimum 56 bits of entropy, even if attacker knows the scheme"},
- ALNUM64:{title:"64 Alpha Numeric Chars",description:"64 random digits and uppercase and lowercase letters"},
- ASCII64:{title:"64 ASCII Chars",description:"64 random ASCII characters"},
- ASCII128:{title:"128 ASCII Chars",description:"128 random ASCII characters"},
+ XKPASSWD:{title:"XKPasswd-style Passphrases",description:"Three capitalized words, with two digits and two symbols at each end"},
 };
 let custom=[],importedFiles=[];
 const base={original:[],expanded:[]};
@@ -100,7 +98,7 @@ function render(){
  $("personal-source-hint").hidden=custom.length===0||!Object.hasOwn(base,$("source").value);
  $("panels").replaceChildren();
  for(const [format,{title,description}] of Object.entries(sectionLabels)){
-  if(format==="ALNUM64")$("panels").append(customPanel());
+  if(format==="XKPASSWD")$("panels").append(customPanel());
   const panel=document.createElement("article");
   const subtitle=document.createElement("p");
   subtitle.className="section-description";
@@ -113,14 +111,13 @@ function render(){
     if(format==="STR" && known<56){
      subtitle.textContent=`Minimum ${known} bits of entropy with the selected dictionary (below the 56-bit target)`;
     }
-    if(!templates[format])subtitle.textContent=`${description} (${known} bits of entropy)`;
    } catch(e) {
     if(format==="STR")subtitle.textContent="56-bit target (requires eligible words)";
     list.textContent=e.message;
    }
   }
   panel.append(panelHeading(title,refresh),subtitle);
-  if(format==="ASCII128")panel.className="wide-panel";
+  if(format==="XKPASSWD")panel.className="wide-panel";
   refresh();
   panel.append(list);
   $("panels").append(panel);

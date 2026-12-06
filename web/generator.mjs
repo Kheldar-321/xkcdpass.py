@@ -1,8 +1,11 @@
+const xkpasswdSymbols="!@$%^&*-_+=:|~?/.;";
+
 export const templates = {
  STD:{n:3,min:4,max:6,sep:"@%^&*_+~?'/",pre:0,post:2,pad:"!@$%^&=~?",left:1,right:1},
  ALT:{n:3,min:4,max:6,sep:"",pre:2,post:0,pad:"!@$%^&*+=~?",left:0,right:2},
  WSE:{n:2,min:5,max:6,sep:"!#$^*-_=+",pre:0,post:2,pad:"!#$^*=+",left:0,right:0,target:16},
- STR:{n:3,min:5,max:9,sep:"!@$%^&*-_+=|~?",pre:3,post:3,pad:"!@$%^&*_+=~?",left:2,right:2}
+ STR:{n:3,min:5,max:9,sep:"!@$%^&*-_+=|~?",pre:3,post:3,pad:"!@$%^&*_+=~?",left:2,right:2},
+ XKPASSWD:{n:3,min:4,max:8,sep:xkpasswdSymbols,pre:2,post:2,pad:xkpasswdSymbols,left:2,right:2}
 };
 export function randomIndex(n) {
  if (!Number.isSafeInteger(n)||n<1||n>4294967296) throw new RangeError("Invalid pool size");
