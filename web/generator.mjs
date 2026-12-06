@@ -52,7 +52,10 @@ const caseTransforms={
 
 function generateWords(t,words){
  const pool=eligibleWords(words,t);
- if(!pool.length)throw new Error("No eligible words");
+ if(!pool.length){
+  const range=t.min===t.max?String(t.min):t.min+"–"+t.max;
+  throw new Error(`Your word list has no ${range}-letter words. Choose a different word length or switch dictionaries.`);
+ }
  const wordCase=t.wordCase??"capitalize";
  const transform=caseTransforms[wordCase];
  const sep=t.sep?pick(t.sep):"";
@@ -72,7 +75,11 @@ function generateWords(t,words){
   const lengths=new Set(pool.map(word=>word.length)).size;
   entropy=Math.max(0,entropy-(t.n-1)*Math.log2(lengths));
  }
- const blindEntropy=password.length*Math.log2(alphabets.ASCII64.length+(password.includes(" ")?1:0));
+ const letterCount=wordCase==="upper"||wordCase==="lower"?26:52;
+ const digitCount=t.pre||t.post?10:0;
+ const paddingAlphabet=t.left+t.right+extra?t.pad??t.sep:"";
+ const symbolCount=new Set(t.sep+paddingAlphabet).size;
+ const blindEntropy=password.length*Math.log2(letterCount+digitCount+symbolCount);
  return {password,entropy,blindEntropy,eligible:pool.length};
 }
 

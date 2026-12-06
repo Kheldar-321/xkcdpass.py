@@ -47,7 +47,18 @@ function passwordRow(result){
  const row=document.createElement("div"),code=document.createElement("code"),copy=document.createElement("button");
  row.className="password-row";code.textContent=result.password;copy.type="button";copy.className="copy-icon";copy.setAttribute("aria-label","Copy");copy.title="Copy password";copy.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="12" height="14" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg>';
  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(result.password);copy.setAttribute("aria-label","Copied");copy.title="Copied";copy.classList.add("copied");}catch{copy.setAttribute("aria-label","Copy failed");copy.title="Copy failed";copy.classList.remove("copied");}});
- row.append(copy,code);return row;
+ row.append(copy,code);
+ const leading=result.password.length-result.password.trimStart().length;
+ const trailing=result.password.length-result.password.trimEnd().length;
+ if(leading||trailing){
+  const hint=document.createElement("small");
+  hint.className="space-count";
+  hint.textContent=[[leading,"leading"],[trailing,"trailing"]]
+   .filter(([count])=>count>0)
+   .map(([count,side])=>`${count} ${side} space${count===1?"":"s"}`).join(", ");
+  row.append(hint);
+ }
+ return row;
 }
 function panelHeading(title,refresh){
  const heading=document.createElement("h2");
@@ -73,7 +84,7 @@ function showResults(container,results){
  summary.className="password-stats";
  const blindLine=document.createElement("p");
  blindLine.className="stats-blind";
- blindLine.textContent=`Entropy: min ${min} bits, max ${max} bits, avg ${avg} bits.`;
+ blindLine.textContent=`Blind guessing estimate: min ${min} bits, max ${max} bits, avg ${avg} bits.`;
  const knownLine=document.createElement("p");
  knownLine.className="stats-known";
  knownLine.textContent=`Minimum ${known} bits of entropy (if attacker knows the scheme).`;
@@ -244,7 +255,10 @@ function xkpasswdPanel(words,title,description){
  }
 
  form.addEventListener("input",event=>updateRangeError(event.target));
- form.addEventListener("invalid",event=>updateRangeError(event.target),true);
+ form.addEventListener("invalid",event=>{
+  updateRangeError(event.target);
+  list.replaceChildren();
+ },true);
  form.addEventListener("change",updateFields);
  rememberSettings.addEventListener("change",()=>{
   error.textContent="";
@@ -263,6 +277,7 @@ function xkpasswdPanel(words,title,description){
    error.textContent="";
    if(rememberPassphraseSettings)saveSettings();
   } catch(e){
+   list.replaceChildren();
    error.textContent=e.message;
   }
  });
@@ -273,7 +288,7 @@ function xkpasswdPanel(words,title,description){
   refresh();
   if(rememberPassphraseSettings)saveSettings();
  });
- panel.prepend(panelHeading(title,refresh));
+ panel.prepend(panelHeading(title,()=>{fillSettings();refresh();}));
  fillSettings();
  refresh();
  return panel;
