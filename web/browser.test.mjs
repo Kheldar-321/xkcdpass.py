@@ -14,7 +14,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
   "Alternate format (no delimiters)",
   "Compliant with Windows Server Essentials length and complexity rules",
   "Minimum 56 bits of entropy, even if attacker knows the scheme",
-  "Three capitalized words, with two digits and two symbols at each end",
+  "Set the words, separators, digits, and padding",
  ]);
  await expect(page.locator("article").filter({hasText:"eligible words"})).toHaveCount(0);
  await expect(page.locator("article code")).toHaveCount(30);
@@ -149,4 +149,46 @@ test("legacy remembered words still load and invalid uploads keep the saved list
  await expect(page.locator("#import-status")).toHaveText("empty.txt has no usable words.");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  await expect(page.locator("#imported-files")).toHaveText("2 personal words.");
+});
+
+test("last section starts with XKPasswd defaults and applies and resets its own settings", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const words=panel.locator("code");
+ await expect(words).toHaveCount(5);
+ await panel.locator("summary").click();
+ await expect(panel.getByLabel("Word count")).toHaveValue("3");
+ await expect(panel.getByLabel("Shortest word")).toHaveValue("4");
+ await expect(panel.getByLabel("Longest word")).toHaveValue("8");
+ await expect(panel.getByLabel("Separator alphabet")).toHaveValue("!@$%^&*-_+=:|~?/.;");
+ await expect(panel.getByLabel("Leading digits")).toHaveValue("2");
+ await expect(panel.getByLabel("Minimum password length")).toBeHidden();
+ await expect(panel.getByLabel("Trailing symbols")).toHaveValue("2");
+ const other=await page.locator("article").first().locator("code").allTextContents();
+ await panel.getByLabel("Word count").fill("2");
+ await panel.getByLabel("Word case").selectOption("upper");
+ await panel.getByLabel("Separator type").selectOption("fixed");
+ await panel.getByLabel("Separator symbol").fill("~");
+ await panel.getByLabel("Leading digits").fill("0");
+ await panel.getByLabel("Trailing digits").fill("0");
+ await panel.getByLabel("Padding type").selectOption("minimum");
+ await panel.getByLabel("Minimum password length").fill("32");
+ await panel.getByLabel("Padding symbol type").selectOption("separator");
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ const applied=await words.allTextContents();
+ await panel.getByLabel("Shortest word").fill("10");
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ await expect(panel.getByRole("status")).toContainText("Shortest word must be at most the longest word.");
+ expect(await words.allTextContents()).toEqual(applied);
+ for(const password of await words.allTextContents()){
+  expect(password).toMatch(/^[A-Z]{4,8}~[A-Z]{4,8}~+$/);
+  expect(password).toHaveLength(32);
+ }
+ expect(await page.locator("article").first().locator("code").allTextContents()).toEqual(other);
+ await panel.getByRole("button",{name:"Refresh XKPasswd-style Passphrases"}).click();
+ expect((await words.allTextContents()).every(password=>password.length===32)).toBe(true);
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await expect(panel.getByLabel("Word count")).toHaveValue("3");
+ await expect(panel.getByLabel("Padding type")).toHaveValue("fixed");
+ expect((await words.allTextContents()).every(password=>password.length>=24&&password.length<=36)).toBe(true);
 });

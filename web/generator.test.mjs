@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseWords,combineWords,eligibleWords,generate,templates,alphabets,randomIndex,generateCustom} from "./generator.mjs";
+import {parseWords,combineWords,eligibleWords,generate,templates,alphabets,randomIndex,generateCustom,prepareXkpasswd,xkpasswdDefaults} from "./generator.mjs";
 const original=parseWords(readFileSync(new URL("../xkcdpass.txt",import.meta.url),"utf8"));
 const expanded=parseWords(readFileSync(new URL("../xkcdpass-expanded.txt",import.meta.url),"utf8"));
 test("dictionary preservation and counts",()=>{
@@ -35,4 +35,15 @@ test("linked XKPasswd recipe uses matching separators and padding",()=>{
   assert.equal(eligible,1);
   assert.ok(Math.abs(entropy-Math.log2(10**4*symbols.length**2))<1e-12);
  }
+});
+
+test("editable passphrases keep whole words and account for ambiguous word boundaries",()=>{
+ const base={...xkpasswdDefaults,n:2,pre:0,post:0,paddingMode:"none",separatorMode:"none",wordCase:"lower"};
+ const result=prepareXkpasswd(base,["atom","pear","grape","mango"])();
+ assert.match(result.password,/^(atom|pear|grape|mango){2}$/);
+ assert.equal(result.entropy,3);
+ const padded=prepareXkpasswd({
+  ...base,paddingMode:"minimum",paddingSymbolMode:"fixed",paddingSymbol:"!",target:8,
+ },["elephant"])();
+ assert.equal(padded.password,"elephantelephant");
 });

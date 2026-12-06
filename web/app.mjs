@@ -1,4 +1,4 @@
-import {parseWords,combineWords,generate,generateCustom} from "./generator.mjs";
+import {parseWords,combineWords,generate,generateCustom,prepareXkpasswd,xkpasswdDefaults} from "./generator.mjs";
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
 const passwordsPerSection=5;
@@ -7,7 +7,7 @@ const sectionLabels={
  ALT:{title:"Alternate",description:"Alternate format (no delimiters)"},
  WSE:{title:"Windows Server Essentials",description:"Compliant with Windows Server Essentials length and complexity rules"},
  STR:{title:"Strict 56bit",description:"Minimum 56 bits of entropy, even if attacker knows the scheme"},
- XKPASSWD:{title:"XKPasswd-style Passphrases",description:"Three capitalized words, with two digits and two symbols at each end"},
+ XKPASSWD:{title:"XKPasswd-style Passphrases",description:"Set the words, separators, digits, and padding"},
 };
 let custom=[],importedFiles=[];
 const base={original:[],expanded:[]};
@@ -89,6 +89,133 @@ function customPanel(){
  function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:passwordsPerSection},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
  length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.prepend(panelHeading("Custom Random Password Generator",refresh));refresh();return panel;
 }
+let passphraseSettings={...xkpasswdDefaults};
+let passphraseSettingsOpen=false;
+
+function xkpasswdPanel(words,title,description){
+ const panel=document.createElement("article");
+ panel.className="wide-panel";
+ panel.id="xkpasswd-panel";
+ panel.innerHTML=`
+  <p class="section-description"></p>
+  <details class="passphrase-settings">
+   <summary>Settings</summary>
+   <form>
+    <div class="passphrase-fields">
+     <fieldset><legend>Words</legend>
+      <label>Word count <input name="n" type="number" min="2" max="10" required></label>
+      <label>Shortest word <input name="min" type="number" min="4" max="12" required></label>
+      <label>Longest word <input name="max" type="number" min="4" max="12" required></label>
+      <label>Word case <select name="wordCase">
+       <option value="capitalize">Capitalize first letter</option><option value="lower">Lowercase</option>
+       <option value="upper">Uppercase</option><option value="invert">Invert capitalization</option>
+       <option value="alternate">Alternate word case</option><option value="random">Random word case</option>
+      </select></label>
+     </fieldset>
+     <fieldset><legend>Separator</legend>
+      <label>Separator type <select name="separatorMode">
+       <option value="none">None</option><option value="fixed">Fixed symbol</option><option value="random">Random symbol</option>
+      </select></label>
+      <label>Separator symbol <input name="separatorSymbol" type="text" maxlength="1" required></label>
+      <label>Separator alphabet <input name="separatorAlphabet" type="text" minlength="2" maxlength="20" required></label>
+     </fieldset>
+     <fieldset><legend>Digits</legend>
+      <label>Leading digits <input name="pre" type="number" min="0" max="5" required></label>
+      <label>Trailing digits <input name="post" type="number" min="0" max="5" required></label>
+     </fieldset>
+     <fieldset><legend>Symbol padding</legend>
+      <label>Padding type <select name="paddingMode">
+       <option value="none">None</option><option value="fixed">Fixed count</option><option value="minimum">Minimum length</option>
+      </select></label>
+      <label>Leading symbols <input name="left" type="number" min="0" max="5" required></label>
+      <label>Trailing symbols <input name="right" type="number" min="0" max="5" required></label>
+      <label>Minimum password length <input name="target" type="number" min="8" max="999" required></label>
+      <label>Padding symbol type <select name="paddingSymbolMode">
+       <option value="random">Random symbol</option><option value="fixed">Fixed symbol</option><option value="separator">Reuse separator</option>
+      </select></label>
+      <label>Padding symbol <input name="paddingSymbol" type="text" maxlength="1" required></label>
+      <label>Padding alphabet <input name="paddingAlphabet" type="text" minlength="2" maxlength="20" required></label>
+     </fieldset>
+    </div>
+    <div class="passphrase-actions">
+     <button type="submit">Apply settings</button>
+     <button type="button" class="reset-passphrase">Reset to defaults</button>
+    </div>
+    <p class="passphrase-error" role="status"></p>
+   </form>
+  </details>
+  <div class="password-list"></div>`;
+ const details=panel.querySelector("details");
+ const form=panel.querySelector("form");
+ const fields=form.elements;
+ const list=panel.querySelector(".password-list");
+ const error=panel.querySelector(".passphrase-error");
+ panel.querySelector(".section-description").textContent=description;
+ details.open=passphraseSettingsOpen;
+ details.addEventListener("toggle",()=>{passphraseSettingsOpen=details.open;});
+
+ function updateFields(){
+  const separator=fields.separatorMode.value;
+  const padding=fields.paddingMode.value;
+  const symbol=fields.paddingSymbolMode.value;
+  const visible={
+   separatorSymbol:separator==="fixed",separatorAlphabet:separator==="random",
+   left:padding==="fixed",right:padding==="fixed",target:padding==="minimum",
+   paddingSymbolMode:padding!=="none",paddingSymbol:padding!=="none"&&symbol==="fixed",
+   paddingAlphabet:padding!=="none"&&symbol==="random",
+  };
+  for(const [name,show] of Object.entries(visible)){
+   fields[name].parentElement.hidden=!show;
+   fields[name].disabled=!show;
+  }
+ }
+
+ function fillSettings(){
+  for(const [name,value] of Object.entries(passphraseSettings))fields[name].value=value;
+  updateFields();
+ }
+
+ function resultsFor(settings){
+  const generatePassphrase=prepareXkpasswd(settings,words);
+  return Array.from({length:passwordsPerSection},generatePassphrase);
+ }
+
+ function refresh(){
+  try {
+   showResults(list,resultsFor(passphraseSettings));
+   error.textContent="";
+  } catch(e){
+   list.textContent=e.message;
+  }
+ }
+
+ form.addEventListener("change",updateFields);
+ form.addEventListener("submit",event=>{
+  event.preventDefault();
+  const next=Object.fromEntries(Object.keys(xkpasswdDefaults).map(name=>[
+   name,typeof xkpasswdDefaults[name]==="number"?fields[name].valueAsNumber:fields[name].value,
+  ]));
+  try {
+   const results=resultsFor(next);
+   passphraseSettings=next;
+   showResults(list,results);
+   error.textContent="";
+  } catch(e){
+   error.textContent=e.message;
+  }
+ });
+ form.querySelector(".reset-passphrase").addEventListener("click",()=>{
+  passphraseSettings={...xkpasswdDefaults};
+  fillSettings();
+  error.textContent="";
+  refresh();
+ });
+ panel.prepend(panelHeading(title,refresh));
+ fillSettings();
+ refresh();
+ return panel;
+}
+
 function render(){
  const words=active();
  const sourceLabel=$("source").selectedOptions[0].textContent;
@@ -98,7 +225,10 @@ function render(){
  $("personal-source-hint").hidden=custom.length===0||!Object.hasOwn(base,$("source").value);
  $("panels").replaceChildren();
  for(const [format,{title,description}] of Object.entries(sectionLabels)){
-  if(format==="XKPASSWD")$("panels").append(customPanel());
+  if(format==="XKPASSWD"){
+   $("panels").append(customPanel(),xkpasswdPanel(words,title,description));
+   continue;
+  }
   const panel=document.createElement("article");
   const subtitle=document.createElement("p");
   subtitle.className="section-description";
@@ -117,7 +247,6 @@ function render(){
    }
   }
   panel.append(panelHeading(title,refresh),subtitle);
-  if(format==="XKPASSWD")panel.className="wide-panel";
   refresh();
   panel.append(list);
   $("panels").append(panel);
