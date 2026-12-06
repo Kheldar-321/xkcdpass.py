@@ -165,10 +165,10 @@ function xkpasswdPanel(words,title,description){
      <button type="submit">Apply settings</button>
      <button type="button" class="reset-passphrase">Reset to defaults</button>
     </div>
-    <label><input name="rememberSettings" type="checkbox"> Remember these settings on this browser</label>
-    <p class="passphrase-error" role="status"></p>
    </form>
   </details>
+  <label><input name="rememberSettings" type="checkbox"> Remember these settings on this browser</label>
+  <p class="passphrase-error" role="status"></p>
   <div class="password-list"></div>`;
  const details=panel.querySelector("details");
  const form=panel.querySelector("form");
@@ -178,7 +178,8 @@ function xkpasswdPanel(words,title,description){
  ]));
  const list=panel.querySelector(".password-list");
  const error=panel.querySelector(".passphrase-error");
- fields.rememberSettings.checked=rememberPassphraseSettings;
+ const rememberSettings=panel.querySelector('input[name="rememberSettings"]');
+ rememberSettings.checked=rememberPassphraseSettings;
  panel.querySelector(".section-description").textContent=description;
  details.open=passphraseSettingsOpen;
  details.addEventListener("toggle",()=>{passphraseSettingsOpen=details.open;});
@@ -217,13 +218,13 @@ function xkpasswdPanel(words,title,description){
  }
 
  function saveSettings(){
-  const remember=fields.rememberSettings.checked;
+  const remember=rememberSettings.checked;
   try {
    if(remember)localStorage.setItem(passphraseSettingsKey,JSON.stringify(passphraseSettings));
    else localStorage.removeItem(passphraseSettingsKey);
    rememberPassphraseSettings=remember;
   } catch {
-   fields.rememberSettings.checked=rememberPassphraseSettings;
+   rememberSettings.checked=rememberPassphraseSettings;
    error.textContent="These settings could not be saved in this browser.";
   }
  }
@@ -245,7 +246,7 @@ function xkpasswdPanel(words,title,description){
  form.addEventListener("input",event=>updateRangeError(event.target));
  form.addEventListener("invalid",event=>updateRangeError(event.target),true);
  form.addEventListener("change",updateFields);
- fields.rememberSettings.addEventListener("change",()=>{
+ rememberSettings.addEventListener("change",()=>{
   error.textContent="";
   saveSettings();
  });
