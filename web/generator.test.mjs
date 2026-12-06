@@ -47,3 +47,12 @@ test("editable passphrases keep whole words and account for ambiguous word bound
  },["elephant"])();
  assert.equal(padded.password,"elephantelephant");
 });
+
+test("blind guessing uses the active alphabet and counts shared symbols once",()=>{
+ const settings={...xkpasswdDefaults,wordCase:"lower",separatorMode:"none",pre:0,post:0,paddingMode:"none"};
+ const lower=prepareXkpasswd(settings,["fern"])();
+ assert.equal(lower.blindEntropy,12*Math.log2(26));
+ assert.equal(lower.entropy,0);
+ const padded=prepareXkpasswd({...settings,separatorMode:"fixed",separatorSymbol:" ",paddingMode:"fixed",paddingSymbolMode:"separator"},["fern"])();
+ assert.equal(padded.blindEntropy,padded.password.length*Math.log2(27));
+});

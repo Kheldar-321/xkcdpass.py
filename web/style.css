@@ -87,7 +87,10 @@ article p {
   gap: 6px;
 }
 
+.space-count { grid-column: 2; }
+
 .password-row code {
+  white-space: pre-wrap;
   min-width: 0;
   overflow-wrap: anywhere;
   font: 13px/1.45 monospace;
