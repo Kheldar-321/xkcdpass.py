@@ -4,25 +4,23 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  const external=[];page.on("request",r=>{if(!r.url().startsWith("http://127.0.0.1:8765/"))external.push(r.url());});
  await page.goto("http://127.0.0.1:8765/web/");
  await expect(page.locator("#status")).toContainText("25785 unique active words");
- await expect(page.locator("article")).toHaveCount(8);
+ await expect(page.locator("article")).toHaveCount(6);
  await expect(page.locator("article h2")).toHaveText([
   "Standard","Alternate","Windows Server Essentials","Strict 56bit",
-  "Custom Random Password Generator","64 Alpha Numeric Chars","64 ASCII Chars","128 ASCII Chars",
+  "Custom Random Password Generator","XKPasswd-style Passphrases",
  ]);
  await expect(page.locator(".section-description")).toHaveText([
   "Standard recommended strength",
   "Alternate format (no delimiters)",
   "Compliant with Windows Server Essentials length and complexity rules",
   "Minimum 56 bits of entropy, even if attacker knows the scheme",
-  "64 random digits and uppercase and lowercase letters (381 bits of entropy)",
-  "64 random ASCII characters (419 bits of entropy)",
-  "128 random ASCII characters (838 bits of entropy)",
+  "Set the words, separators, digits, and padding",
  ]);
  await expect(page.locator("article").filter({hasText:"eligible words"})).toHaveCount(0);
- await expect(page.locator("article code")).toHaveCount(40);
+ await expect(page.locator("article code")).toHaveCount(30);
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
- await expect(page.locator(".copy-icon")).toHaveCount(40);
- await expect(page.locator(".password-stats")).toHaveCount(8);
+ await expect(page.locator(".copy-icon")).toHaveCount(30);
+ await expect(page.locator(".password-stats")).toHaveCount(6);
  await expect(page.locator(".stats-known").first()).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
  await expect(page.locator(".stats-blind").first()).toHaveText(/^Entropy: min \d+ bits, max \d+ bits, avg \d+ bits\.$/);
  await expect(page.locator(".strength-badge")).toHaveCount(0);
@@ -55,7 +53,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#status")).toHaveText("Original + personal · 7774 unique active words.");
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
- await expect(page.locator("article code")).toHaveCount(40);
+ await expect(page.locator("article code")).toHaveCount(30);
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await page.locator("#remember").check();
  await page.reload();
@@ -69,7 +67,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("body")).toHaveClass("dark");
  await page.locator("#clear").click();
  await expect(page.locator("#status")).toContainText("0 unique active words");
- await expect(page.locator("article code")).toHaveCount(20);
+ await expect(page.locator("article code")).toHaveCount(5);
  await page.reload();
  await expect(page.locator("#imported-files")).toBeHidden();
  expect(external).toEqual([]);
@@ -81,7 +79,7 @@ test("compact results fit desktop and mobile layouts", async ({page}) => {
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/web/");
  const panels=page.locator("#panels article");
- await expect(panels).toHaveCount(8);
+ await expect(panels).toHaveCount(6);
  const standard=await panels.nth(0).boundingBox();
  const alternate=await panels.nth(1).boundingBox();
  expect(standard.y).toBe(alternate.y);
@@ -92,7 +90,9 @@ test("compact results fit desktop and mobile layouts", async ({page}) => {
  const mobileAlternate=await panels.nth(1).boundingBox();
  expect(mobileAlternate.x).toBe(mobileStandard.x);
  expect(mobileAlternate.y).toBeGreaterThan(mobileStandard.y);
- const longestPassword=panels.last().locator("code").first();
+ const custom=page.locator("#custom-random");
+ await custom.locator("#random-length").fill("128");
+ const longestPassword=custom.locator("code").first();
  await expect(longestPassword).toHaveText(/^.{128}$/);
  expect(await longestPassword.evaluate(element=>element.scrollWidth)).toBeLessThanOrEqual(
   await longestPassword.evaluate(element=>element.clientWidth),
@@ -103,7 +103,7 @@ test("compact results fit desktop and mobile layouts", async ({page}) => {
 test("section refresh is isolated and header refresh regenerates every section", async ({page}) => {
  await page.goto("http://127.0.0.1:8765/web/");
  const panels=page.locator("#panels article");
- await expect(panels).toHaveCount(8);
+ await expect(panels).toHaveCount(6);
  await expect(page.getByRole("button",{name:"Refresh Passwords",exact:true})).toHaveCount(0);
  const custom=page.locator("#custom-random");
  await custom.locator("#random-symbols").uncheck();
@@ -111,7 +111,7 @@ test("section refresh is isolated and header refresh regenerates every section",
  const results=()=>panels.evaluateAll(sections=>sections.map(
   section=>Array.from(section.querySelectorAll("code"),code=>code.textContent),
  ));
- for(let i=0;i<8;i++){
+ for(let i=0;i<6;i++){
   const before=await results();
   const button=panels.nth(i).locator("h2").getByRole("button");
   await expect(button).toHaveAccessibleName(/^Refresh /);
@@ -123,7 +123,7 @@ test("section refresh is isolated and header refresh regenerates every section",
  const before=await results();
  await page.locator("header").getByRole("button",{name:"Refresh all"}).click();
  const after=await results();
- for(let i=0;i<8;i++) expect(after[i]).not.toEqual(before[i]);
+ for(let i=0;i<6;i++) expect(after[i]).not.toEqual(before[i]);
  await expect(custom.locator("#random-symbols")).not.toBeChecked();
 
  const standard=panels.first();
@@ -149,4 +149,112 @@ test("legacy remembered words still load and invalid uploads keep the saved list
  await expect(page.locator("#import-status")).toHaveText("empty.txt has no usable words.");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  await expect(page.locator("#imported-files")).toHaveText("2 personal words.");
+});
+
+test("last section starts with XKPasswd defaults and applies and resets its own settings", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const words=panel.locator("code");
+ await expect(words).toHaveCount(5);
+ await panel.locator("summary").click();
+ await expect(panel.getByLabel("Word count")).toHaveValue("3");
+ await expect(panel.getByLabel("Shortest word")).toHaveValue("4");
+ await expect(panel.getByLabel("Longest word")).toHaveValue("8");
+ await expect(panel.getByLabel("Separator alphabet")).toHaveValue("!@$%^&*-_+=:|~?/.;");
+ await expect(panel.getByLabel("Leading digits")).toHaveValue("2");
+ await expect(panel.getByLabel("Minimum password length")).toBeHidden();
+ await expect(panel.getByLabel("Trailing symbols")).toHaveValue("2");
+ const other=await page.locator("article").first().locator("code").allTextContents();
+ await panel.getByLabel("Word count").fill("2");
+ await panel.getByLabel("Word case").selectOption("upper");
+ await panel.getByLabel("Separator type").selectOption("fixed");
+ await panel.getByLabel("Separator symbol").fill("~");
+ await panel.getByLabel("Leading digits").fill("0");
+ await panel.getByLabel("Trailing digits").fill("0");
+ await panel.getByLabel("Padding type").selectOption("minimum");
+ await panel.getByLabel("Minimum password length").fill("32");
+ await panel.getByLabel("Padding symbol type").selectOption("separator");
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ const applied=await words.allTextContents();
+ await panel.getByLabel("Shortest word").fill("10");
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ await expect(panel.getByRole("status")).toContainText("Shortest word must be at most the longest word.");
+ expect(await words.allTextContents()).toEqual(applied);
+ for(const password of await words.allTextContents()){
+  expect(password).toMatch(/^[A-Z]{4,8}~[A-Z]{4,8}~+$/);
+  expect(password).toHaveLength(32);
+ }
+ expect(await page.locator("article").first().locator("code").allTextContents()).toEqual(other);
+ await panel.getByRole("button",{name:"Refresh XKPasswd-style Passphrases"}).click();
+ expect((await words.allTextContents()).every(password=>password.length===32)).toBe(true);
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await expect(panel.getByLabel("Word count")).toHaveValue("3");
+ await expect(panel.getByLabel("Padding type")).toHaveValue("fixed");
+ expect((await words.allTextContents()).every(password=>password.length>=24&&password.length<=36)).toBe(true);
+});
+
+test("invalid digit and symbol counts show inline errors and block applying", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const words=panel.locator("code");
+ await expect(words).toHaveCount(5);
+ await panel.locator("summary").click();
+ const previous=await words.allTextContents();
+ for(const label of ["Leading digits","Trailing digits","Leading symbols","Trailing symbols"]){
+  const input=panel.getByLabel(label);
+  const error=panel.locator("#"+await input.getAttribute("aria-describedby"));
+  for(const invalid of ["6","-1","1.5"]){
+   await input.fill(invalid);
+   await expect(error).toHaveText("Enter a whole number between 0 and 5.");
+   await expect(input).toHaveAttribute("aria-invalid","true");
+  }
+  await panel.getByRole("button",{name:"Apply settings"}).click();
+  expect(await words.allTextContents()).toEqual(previous);
+  await input.fill("5");
+  await expect(error).toBeEmpty();
+  await expect(input).not.toHaveAttribute("aria-invalid","true");
+ }
+ const leading=panel.getByLabel("Leading symbols");
+ await leading.fill("6");
+ await panel.getByLabel("Padding type").selectOption("none");
+ await expect(leading).toBeHidden();
+ await panel.getByRole("button",{name:"Apply settings"}).click();
+ expect(await words.allTextContents()).not.toEqual(previous);
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await expect(leading).toHaveValue("2");
+ await expect(panel.locator(".passphrase-field-error").filter({hasText:"Enter"})).toHaveCount(0);
+});
+
+test("remembering passphrase settings saves applied values independently of personal words", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const remember=panel.getByLabel("Remember these settings on this browser");
+ const wordCount=panel.getByLabel("Word count");
+ const apply=panel.getByRole("button",{name:"Apply settings"});
+ await expect(remember).toBeVisible();
+ await expect(remember).not.toBeChecked();
+ await expect(wordCount).toBeHidden();
+ await remember.check();
+ await panel.locator("summary").click();
+ await wordCount.fill("4");
+ await apply.click();
+ await wordCount.fill("5");
+ await page.reload();
+ await expect(remember).toBeVisible();
+ await expect(remember).toBeChecked();
+ await panel.locator("summary").click();
+ await expect(wordCount).toHaveValue("4");
+ await expect(page.getByLabel("Remember personal words on this browser")).not.toBeChecked();
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await page.reload();
+ await panel.locator("summary").click();
+ await expect(remember).toBeChecked();
+ await expect(wordCount).toHaveValue("3");
+ await wordCount.fill("4");
+ await apply.click();
+ await remember.uncheck();
+ await page.reload();
+ await panel.locator("summary").click();
+ await expect(remember).not.toBeChecked();
+ await expect(wordCount).toHaveValue("3");
 });
