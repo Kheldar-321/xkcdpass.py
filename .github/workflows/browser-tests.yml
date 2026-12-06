@@ -4,6 +4,10 @@ on:
     branches-ignore: [main]
   pull_request:
   workflow_call:
+    inputs:
+      upload-pages:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,8 +20,13 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
+      - run: bash tools/assemble_site.sh
       - name: Run browser tests
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory site &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/web/ >/dev/null && break; sleep 1; done
           npx playwright test web/browser.test.mjs --workers=1
+      - uses: actions/upload-pages-artifact@v3
+        if: inputs.upload-pages
+        with:
+          path: site

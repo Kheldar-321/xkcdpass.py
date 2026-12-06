@@ -14,7 +14,10 @@ class PasswordTests(unittest.TestCase):
             dictionary = ROOT / "xkcdpass.txt"
             if words is not None:
                 dictionary = pathlib.Path(tmp) / "words.txt"
-                dictionary.write_text(words, encoding="utf-8")
+                if isinstance(words, bytes):
+                    dictionary.write_bytes(words)
+                else:
+                    dictionary.write_text(words, encoding="utf-8")
             return subprocess.run(
                 [sys.executable, str(ROOT / "xkcdpass.py"), "-d",
                  str(dictionary), *args], capture_output=True, text=True)
@@ -85,6 +88,22 @@ class PasswordTests(unittest.TestCase):
                 "-T", "adapt", "-C", "!?", "-S")
         self.assertEqual(self.entropy(self.run_cli(*args, "-l", "5", words="apple\n")), 0)
         self.assertEqual(self.entropy(self.run_cli(*args, "-l", "8", words="apple\n")), 1)
+
+    def test_adaptive_padding_minimum_uses_longest_eligible_words(self):
+        result = self.run_cli("-t", "WSE", "-N", "1", "-v",
+                              words="apple\napples\n")
+        self.assertAlmostEqual(self.entropy(result), 2 + math.log2(100 * 9), delta=0.051)
+
+    def test_no_separator_corrects_ambiguous_word_boundaries(self):
+        result = self.run_cli("-n", "2", "-s", "", "-c", "lower", "-P", "0",
+                              "-C", "", "-v", words="aaaa\naaaaa\n")
+        self.assertEqual(self.entropy(result), 1.0)
+
+    def test_invalid_dictionary_encoding(self):
+        result = self.run_cli(words=b"\xff\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Could not read dictionary as UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_invalid_arguments(self):
         for args in (("-N", "0"), ("-n", "-1"), ("-m", "0"),

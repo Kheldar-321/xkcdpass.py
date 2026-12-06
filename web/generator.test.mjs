@@ -56,3 +56,16 @@ test("blind guessing uses the active alphabet and counts shared symbols once",()
  const padded=prepareXkpasswd({...settings,separatorMode:"fixed",separatorSymbol:" ",paddingMode:"fixed",paddingSymbolMode:"separator"},["fern"])();
  assert.equal(padded.blindEntropy,padded.password.length*Math.log2(27));
 });
+
+test("known-scheme minimum counts padding only when every output needs it",()=>{
+ const settings={
+  ...xkpasswdDefaults,n:2,pre:0,post:0,separatorMode:"fixed",separatorSymbol:"-",
+  paddingMode:"minimum",target:10,paddingAlphabet:"!?",
+ };
+ const generatePassphrase=prepareXkpasswd(settings,["pine","pines"]);
+ const generateAlwaysPadded=prepareXkpasswd({...settings,target:12},["pine","pines"]);
+ for(let i=0;i<20;i++){
+  assert.equal(generatePassphrase().entropy,2);
+  assert.equal(generateAlwaysPadded().entropy,3);
+ }
+});
