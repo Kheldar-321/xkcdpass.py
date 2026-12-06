@@ -224,3 +224,34 @@ test("invalid digit and symbol counts show inline errors and block applying", as
  await expect(leading).toHaveValue("2");
  await expect(panel.locator(".passphrase-field-error").filter({hasText:"Enter"})).toHaveCount(0);
 });
+
+test("remembering passphrase settings saves applied values independently of personal words", async ({page})=>{
+ await page.goto("http://127.0.0.1:8765/web/");
+ const panel=page.locator("#xkpasswd-panel");
+ const remember=panel.getByLabel("Remember these settings on this browser");
+ const wordCount=panel.getByLabel("Word count");
+ const apply=panel.getByRole("button",{name:"Apply settings"});
+ await panel.locator("summary").click();
+ await expect(remember).not.toBeChecked();
+ await remember.check();
+ await wordCount.fill("4");
+ await apply.click();
+ await wordCount.fill("5");
+ await page.reload();
+ await panel.locator("summary").click();
+ await expect(remember).toBeChecked();
+ await expect(wordCount).toHaveValue("4");
+ await expect(page.getByLabel("Remember personal words on this browser")).not.toBeChecked();
+ await panel.getByRole("button",{name:"Reset to defaults"}).click();
+ await page.reload();
+ await panel.locator("summary").click();
+ await expect(remember).toBeChecked();
+ await expect(wordCount).toHaveValue("3");
+ await wordCount.fill("4");
+ await apply.click();
+ await remember.uncheck();
+ await page.reload();
+ await panel.locator("summary").click();
+ await expect(remember).not.toBeChecked();
+ await expect(wordCount).toHaveValue("3");
+});

@@ -89,8 +89,24 @@ function customPanel(){
  function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:passwordsPerSection},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
  length.addEventListener("input",()=>{value.textContent=length.value;});length.addEventListener("change",refresh);numbers.addEventListener("change",refresh);symbols.addEventListener("change",refresh);panel.prepend(panelHeading("Custom Random Password Generator",refresh));refresh();return panel;
 }
+const passphraseSettingsKey="xkcdpass.passphrase-settings.v1";
 let passphraseSettings={...xkpasswdDefaults};
+let rememberPassphraseSettings=false;
 let passphraseSettingsOpen=false;
+
+try {
+ const saved=JSON.parse(localStorage.getItem(passphraseSettingsKey));
+ if(saved&&typeof saved==="object"){
+  const restored=Object.fromEntries(Object.entries(xkpasswdDefaults).map(([name,value])=>[
+   name,typeof saved[name]===typeof value?saved[name]:value,
+  ]));
+  prepareXkpasswd(restored,[]);
+  passphraseSettings=restored;
+  rememberPassphraseSettings=true;
+ }
+} catch {
+ // Use the preset defaults if browser storage is unavailable or its contents are invalid.
+}
 
 function passphraseCountField(name,label){
  const errorId=`passphrase-${name}-error`;
@@ -149,6 +165,7 @@ function xkpasswdPanel(words,title,description){
      <button type="submit">Apply settings</button>
      <button type="button" class="reset-passphrase">Reset to defaults</button>
     </div>
+    <label><input name="rememberSettings" type="checkbox"> Remember these settings on this browser</label>
     <p class="passphrase-error" role="status"></p>
    </form>
   </details>
@@ -161,6 +178,7 @@ function xkpasswdPanel(words,title,description){
  ]));
  const list=panel.querySelector(".password-list");
  const error=panel.querySelector(".passphrase-error");
+ fields.rememberSettings.checked=rememberPassphraseSettings;
  panel.querySelector(".section-description").textContent=description;
  details.open=passphraseSettingsOpen;
  details.addEventListener("toggle",()=>{passphraseSettingsOpen=details.open;});
@@ -198,6 +216,18 @@ function xkpasswdPanel(words,title,description){
   updateFields();
  }
 
+ function saveSettings(){
+  const remember=fields.rememberSettings.checked;
+  try {
+   if(remember)localStorage.setItem(passphraseSettingsKey,JSON.stringify(passphraseSettings));
+   else localStorage.removeItem(passphraseSettingsKey);
+   rememberPassphraseSettings=remember;
+  } catch {
+   fields.rememberSettings.checked=rememberPassphraseSettings;
+   error.textContent="These settings could not be saved in this browser.";
+  }
+ }
+
  function resultsFor(settings){
   const generatePassphrase=prepareXkpasswd(settings,words);
   return Array.from({length:passwordsPerSection},generatePassphrase);
@@ -215,16 +245,22 @@ function xkpasswdPanel(words,title,description){
  form.addEventListener("input",event=>updateRangeError(event.target));
  form.addEventListener("invalid",event=>updateRangeError(event.target),true);
  form.addEventListener("change",updateFields);
+ fields.rememberSettings.addEventListener("change",()=>{
+  error.textContent="";
+  saveSettings();
+ });
  form.addEventListener("submit",event=>{
   event.preventDefault();
   const next=Object.fromEntries(Object.keys(xkpasswdDefaults).map(name=>[
-   name,typeof xkpasswdDefaults[name]==="number"?fields[name].valueAsNumber:fields[name].value,
+   name,fields[name].disabled?passphraseSettings[name]:
+    typeof xkpasswdDefaults[name]==="number"?fields[name].valueAsNumber:fields[name].value,
   ]));
   try {
    const results=resultsFor(next);
    passphraseSettings=next;
    showResults(list,results);
    error.textContent="";
+   if(rememberPassphraseSettings)saveSettings();
   } catch(e){
    error.textContent=e.message;
   }
@@ -234,6 +270,7 @@ function xkpasswdPanel(words,title,description){
   fillSettings();
   error.textContent="";
   refresh();
+  if(rememberPassphraseSettings)saveSettings();
  });
  panel.prepend(panelHeading(title,refresh));
  fillSettings();

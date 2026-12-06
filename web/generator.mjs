@@ -101,6 +101,9 @@ export function prepareXkpasswd(settings,words){
  };
  if(t.min>t.max)throw new Error("Shortest word must be at most the longest word.");
  if(!Object.hasOwn(caseTransforms,t.wordCase))throw new Error("Choose a word case.");
+ if(!["none","fixed","random"].includes(settings.separatorMode))throw new Error("Choose a separator type.");
+ if(!["none","fixed","minimum"].includes(settings.paddingMode))throw new Error("Choose a padding type.");
+ if(!["random","fixed","separator"].includes(settings.paddingSymbolMode))throw new Error("Choose a padding symbol type.");
  if(settings.separatorMode==="fixed")t.sep=symbolPool(settings.separatorSymbol,1,1,"Separator");
  if(settings.separatorMode==="random")t.sep=symbolPool(settings.separatorAlphabet,2,20,"Separator alphabet");
  if(settings.paddingMode!=="none"){
