@@ -11,7 +11,6 @@ rng = secrets.SystemRandom()
 DEBUG = False
 VERBOSE = False
 SHOW_STRENGTH = False
-ENTROPY = []
 
 def set_template_vals(template):
   global num_words, word_len_min, word_len_max, case_trans
@@ -140,37 +139,57 @@ def find_dict():
     if os.path.isfile(file):
       return file
 
-def get_wordlist(dictionary, word_len_min, word_len_max, num_words):
+def get_wordlist(dictionary, word_len_min, word_len_max):
   if word_len_min < 1:
     sys.stderr.write("ERROR:The minimum length cannot be 0\n")
     sys.exit(1)
   words = []
   seen = set()
-  with open(dictionary, encoding="utf-8-sig") as wordlist:
-    for line in wordlist:
-      new_word = line.strip()
-      if new_word.isascii() and new_word.isalpha():
-        if len(new_word) <= word_len_max:
-          if len(new_word) >= word_len_min:
-            key = new_word.casefold()
-            if key not in seen:
-              seen.add(key)
-              words.append(new_word)
+  try:
+    with open(dictionary, encoding="utf-8-sig") as wordlist:
+      for line in wordlist:
+        word = line.strip()
+        if word.isascii() and word.isalpha() and word_len_min <= len(word) <= word_len_max:
+          key = word.casefold()
+          if key not in seen:
+            seen.add(key)
+            words.append(word)
+  except (OSError, UnicodeError) as error:
+    sys.exit(f"ERROR: Could not read dictionary as UTF-8: {dictionary} ({error})")
   if not words:
     sys.exit('ERROR: No eligible dictionary words')
-  return rng.choices(words, k = num_words), len(words)
+  return words
 
-def get_crypto_value(word_count, padding_used):
-  # Estimate entropy of independent random choices, not character length.
-  # Reused separators and padding characters each count only once.
-  # Random capitalization is deliberately omitted for a conservative estimate.
-  strength = num_words * math.log2(word_count)
+
+def symbol_entropy(symbols):
+  return math.log2(len(symbols) / max(symbols.count(char) for char in set(symbols)))
+
+
+def get_crypto_value(words):
+  # Bound the probability of the most likely output under the selected scheme.
+  lengths = {len(word) for word in words}
+  longest_body = num_words * (max(lengths) + bool(separators))
+  longest_body += pad_digits_pre + pad_digits_post + bool(pad_digits_pre and separators)
+  adaptive_padding = padding_type == 'adapt' and bool(padding_chars)
+  always_padded = (longest_body < pad_to_length if adaptive_padding
+                   else padding_type == 'fixed' and bool(padding_chars_pre or padding_chars_post))
+  strength = num_words * math.log2(len(words))
   strength += (pad_digits_pre + pad_digits_post) * math.log2(10)
-  if separators:
-    strength += math.log2(len(separators) / max(separators.count(c) for c in set(separators)))
-  if padding_used and padding_chars:
-    strength += math.log2(len(padding_chars) / max(padding_chars.count(c) for c in set(padding_chars)))
-  return strength
+
+  letter_separator = any(char.isascii() and char.isalpha() for char in separators)
+  letter_padding = adaptive_padding and any(char.isascii() and char.isalpha() for char in padding_chars)
+  if letter_separator or letter_padding:
+    # Condition on the separator and padding draws when they can look like words.
+    # Adaptive padding can hide the total word length, leaving all lengths unknown.
+    unknown_lengths = num_words if adaptive_padding else num_words - 1
+  else:
+    if separators:
+      strength += symbol_entropy(separators)
+    if always_padded and padding_chars:
+      strength += symbol_entropy(padding_chars)
+    unknown_lengths = (num_words - 1 if not separators and case_trans != 'capitalize' else 0)
+  return max(0, strength - unknown_lengths * math.log2(len(lengths)))
+
 
 parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -179,9 +198,9 @@ parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
           xkcdpass.py --passcount 3 --numwords 3  \\
                       --minlength 4 --maxlength 6 \\
                       --casetransform capitalize  \\
-                      --separators '@%^&*_+~?'    \\
+                      --separators "@%^&*_+~?'/"    \\
                       --paddigitspre 0            \\
-                      --paddigitspost 0           \\
+                      --paddigitspost 2           \\
                       --paddingtype fixed         \\
                       --paddingchars '!@$%^&=~?'  \\
                       --padtolength 0             \\
@@ -192,10 +211,8 @@ parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
 
           xkcdpass.py
 
-The above three commands all produce identicaly formatted output. The defualt
-template is the 'STD' template, which the first example provides in detail.
-If using a template, the template parameters are loaded fist, and any
-additional commandline arguments will override those in the template.''')
+These commands use the default STD format. Command-line options override
+template settings. The first example explicitly generates three passwords.''')
 parser.add_argument("-d", "--dictionary",
                     type=str,
                     help="optional wordlist (one word per line)",
@@ -227,7 +244,7 @@ parser.add_argument("-M", "--maxlength",
 parser.add_argument("-c", "--casetransform",
                     type=str,
                     choices=['alternating', 'upper', 'lower', 'random', 'capitalize', 'as-is'],
-                    help="Method: [upper|lower|random|capitalize|as-is]",
+                    help="Method: [alternating|upper|lower|random|capitalize|as-is]",
                     metavar="VAL")
 parser.add_argument("-s", "--separators",
                     type=str,
@@ -263,7 +280,7 @@ parser.add_argument("-X", "--padcharspost",
                     help="Number of padding chars at the end of the password",
                     metavar="NUM")
 parser.add_argument("-v", "--verbose",
-                    help="Print computed min/max/avg entropy to stdout",
+                    help="Print the minimum entropy estimate for the selected scheme",
                     action="store_true")
 parser.add_argument("-D", "--debug",
                     help="Print debug messages to stderr.",
@@ -365,11 +382,12 @@ if DEBUG == 1:
   sys.stderr.write("padding_chars_pre is: " + str(padding_chars_pre) + ".\n")
   sys.stderr.write("padding_chars_post is: " + str(padding_chars_post) + ".\n\n")
 
+words = get_wordlist(dictionary, word_len_min, word_len_max)
 pcount = 1
 while pcount <= passcount:
 
   # Wordlist
-  wordlist, word_count = get_wordlist(dictionary, word_len_min, word_len_max, num_words)
+  wordlist = [rng.choice(words) for _ in range(num_words)]
   pcount += 1
   transwordlist = set_case_trans(case_trans, wordlist)
 
@@ -433,21 +451,9 @@ while pcount <= passcount:
         count += 1
     tempout = tempout + padpost
   print(tempout)
-  if VERBOSE == True or SHOW_STRENGTH == True:
-    entropy = get_crypto_value(word_count, bool(padpre or padpost))
-    if DEBUG == True:
-      sys.stderr.write("Entropy: " + format(entropy, ".1f") + " bits\n\n")
-    ENTROPY.append(entropy)
+if VERBOSE or SHOW_STRENGTH:
+  entropy = get_crypto_value(words)
+  print(f"\nRandom-choice entropy estimate: min {entropy:.1f} bits for the selected scheme.")
 
-if VERBOSE == True or SHOW_STRENGTH == True:
-  top = int(len(ENTROPY)) - 1
-  ENTROPY.sort()
-  mine = ENTROPY[0]
-  maxe = ENTROPY[top]
-  avge = sum(ENTROPY) / len(ENTROPY)
-  print(f"\nRandom-choice entropy estimate: min {mine:.1f} bits, max {maxe:.1f} bits, avg {avge:.1f} bits.")
-
-if SHOW_STRENGTH == True:
-  print('Estimate assumes the attacker knows the dictionary and scheme; ambiguous output formatting may reduce actual entropy.')
-
-# End
+if SHOW_STRENGTH:
+  print("Estimate assumes the attacker knows the dictionary and scheme.")

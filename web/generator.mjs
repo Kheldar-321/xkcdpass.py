@@ -68,12 +68,13 @@ function generateWords(t,words){
  const password=pad.repeat(t.left)+body+pad.repeat(t.right+extra);
  let entropy=t.n*Math.log2(pool.length)+(t.pre+t.post)*Math.log2(10);
  if(t.sep)entropy+=Math.log2(t.sep.length);
- if(t.pad&&(t.left+t.right+extra))entropy+=Math.log2(t.pad.length);
+ const lengths=new Set(pool.map(word=>word.length));
+ const longestBody=t.n*Math.max(...lengths)+t.pre+t.post+(t.sep?t.n-1+Number(t.pre>0)+Number(t.post>0):0);
+ if(t.pad&&(t.left+t.right||longestBody<(t.target??0)))entropy+=Math.log2(t.pad.length);
  if(wordCase==="random")entropy+=t.n;
  // Uniform draws can overlap when words have variable lengths and no visible boundaries.
  if(!sep&&!["capitalize","invert","alternate"].includes(wordCase)){
-  const lengths=new Set(pool.map(word=>word.length)).size;
-  entropy=Math.max(0,entropy-(t.n-1)*Math.log2(lengths));
+  entropy=Math.max(0,entropy-(t.n-1)*Math.log2(lengths.size));
  }
  const letterCount=wordCase==="upper"||wordCase==="lower"?26:52;
  const digitCount=t.pre||t.post?10:0;

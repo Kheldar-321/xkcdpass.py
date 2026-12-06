@@ -2,13 +2,15 @@ name: Deploy web generator
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'xkcdpass.txt', 'xkcdpass-expanded.txt', 'SCOWL-Copyright.txt', '.github/workflows/pages.yml']
+    paths: ['web/**', 'tools/assemble_site.sh', '.github/workflows/browser-tests.yml', 'CCPL-NCSA-4.0.txt', 'xkcdpass.txt', 'xkcdpass-expanded.txt', 'SCOWL-Copyright.txt', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   browser-tests:
     uses: ./.github/workflows/browser-tests.yml
+    with:
+      upload-pages: true
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -18,18 +20,6 @@ jobs:
           node-version: '22'
       - run: node --test web/generator.test.mjs
       - run: node --check web/app.mjs
-      - name: Assemble static site
-        run: |
-          mkdir -p site/web
-          cp web/index.html web/style.css web/app.mjs web/generator.mjs site/web/
-          cp xkcdpass.txt xkcdpass-expanded.txt SCOWL-Copyright.txt site/
-          for f in LICENSE LICENSE.txt COPYING COPYING.txt; do
-            if [ -f "$f" ]; then cp "$f" site/; fi
-          done
-          printf '%s\n' '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=web/"><title>XKCD Password Generator</title></head><body><a href="web/">Open password generator</a></body></html>' > site/index.html
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: [build, browser-tests]

@@ -75,10 +75,10 @@ function panelHeading(title,refresh){
 
 function showResults(container,results){
  const blind=results.map(result=>result.blindEntropy);
- const min=Math.round(Math.min(...blind));
- const max=Math.round(Math.max(...blind));
- const avg=Math.round(blind.reduce((sum,bits)=>sum+bits,0)/blind.length);
- const known=Math.floor(Math.min(...results.map(result=>result.entropy)));
+ const min=Math.floor(Math.min(...blind));
+ const max=Math.floor(Math.max(...blind));
+ const avg=Math.floor(blind.reduce((sum,bits)=>sum+bits,0)/blind.length);
+ const known=Math.floor(results[0].entropy);
 
  const summary=document.createElement("div");
  summary.className="password-stats";
@@ -94,7 +94,7 @@ function showResults(container,results){
 }
 function customPanel(){
  const panel=document.createElement("article");panel.id="custom-random";panel.className="wide-panel";
- panel.innerHTML='<div class="random-controls"><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><label><input id="random-numbers" type="checkbox"> Include numbers</label><label><input id="random-symbols" type="checkbox"> Include symbols</label></div><div class="password-list random-results" role="group" aria-label="Custom random passwords"></div>';
+ panel.innerHTML='<div class="random-controls"><label for="random-length">Password length: <output id="random-length-value" for="random-length"></output> characters</label><input id="random-length" type="range" min="8" max="128" step="1"><label><input id="random-numbers" type="checkbox"> Allow numbers</label><label><input id="random-symbols" type="checkbox"> Allow symbols</label></div><div class="password-list random-results" role="group" aria-label="Custom random passwords"></div>';
  const length=panel.querySelector("#random-length"),value=panel.querySelector("#random-length-value"),numbers=panel.querySelector("#random-numbers"),symbols=panel.querySelector("#random-symbols"),results=panel.querySelector(".random-results");
  length.value=settings.length;value.textContent=length.value;numbers.checked=settings.numbers;symbols.checked=settings.symbols;
  function refresh(){settings={length:Number(length.value),numbers:numbers.checked,symbols:symbols.checked};value.textContent=length.value;showResults(results,Array.from({length:passwordsPerSection},()=>generateCustom(settings.length,settings.numbers,settings.symbols)));}
@@ -178,7 +178,8 @@ function xkpasswdPanel(words,title,description){
     </div>
    </form>
   </details>
-  <label><input name="rememberSettings" type="checkbox"> Remember these settings on this browser</label>
+  <label><input name="rememberSettings" type="checkbox" aria-describedby="settings-storage-note"> Remember these settings on this browser</label>
+  <p id="settings-storage-note">Other pages on this same hostname can read saved settings.</p>
   <p class="passphrase-error" role="status"></p>
   <div class="password-list"></div>`;
  const details=panel.querySelector("details");
