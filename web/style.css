@@ -38,6 +38,12 @@ main > section {
   margin: 8px 0;
 }
 
+#dictionary summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+}
+
 label {
   display: block;
   margin: 8px 0;
