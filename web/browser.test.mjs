@@ -31,6 +31,16 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(password);
  await expect(page.getByRole("button",{name:"Copied",exact:true})).toHaveCount(1);
+ const dictionary=page.locator("#dictionary");
+ const toggle=dictionary.locator("summary");
+ await expect(page.locator("#source")).toBeHidden();
+ await toggle.focus();
+ await toggle.press("Enter");
+ await expect(page.locator("#source")).toBeVisible();
+ await toggle.click();
+ await expect(page.locator("#source")).toBeHidden();
+ await expect(page.locator("article code")).toHaveCount(30);
+ await toggle.click();
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toContainText("7772 unique active words");
  await page.locator("#source").selectOption("custom");
@@ -59,6 +69,8 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await page.locator("#remember").check();
  await page.reload();
+ await expect(page.locator("#source")).toBeHidden();
+ await toggle.click();
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await page.locator("#source").selectOption("custom");
  const downloadPromise=page.waitForEvent("download");
@@ -142,6 +154,7 @@ test("section refresh is isolated and header refresh regenerates every section",
 test("legacy remembered words still load and invalid uploads keep the saved list", async ({page}) => {
  await page.addInitScript(()=>localStorage.setItem("xkcdpass.custom.v1","apple\npears"));
  await page.goto("http://127.0.0.1:8765/web/");
+ await page.locator("#dictionary summary").click();
  await page.locator("#source").selectOption("custom");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  await expect(page.locator("#imported-files")).toHaveText("2 personal words.");
@@ -246,6 +259,7 @@ test("remembering passphrase settings saves applied values independently of pers
  await expect(remember).toBeChecked();
  await panel.locator("summary").click();
  await expect(wordCount).toHaveValue("4");
+ await page.locator("#dictionary summary").click();
  await expect(page.getByLabel("Remember personal words on this browser")).not.toBeChecked();
  await panel.getByRole("button",{name:"Reset to defaults"}).click();
  await page.reload();
@@ -266,6 +280,7 @@ test("space padding is visible and copied exactly, and a failed Apply clears old
  await page.goto("http://127.0.0.1:8765/web/");
  const panel=page.locator("#xkpasswd-panel");
  await expect(panel.locator("code")).toHaveCount(5);
+ await page.locator("#dictionary summary").click();
  await page.locator("#source").selectOption("custom");
  await page.locator("#import").setInputFiles({name:"short.txt",mimeType:"text/plain",buffer:Buffer.from("fern\npine")});
  await panel.locator("summary").click();
