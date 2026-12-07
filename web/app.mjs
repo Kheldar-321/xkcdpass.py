@@ -7,7 +7,7 @@ const sectionLabels={
  ALT:{title:"Alternate",description:"Alternate format (no delimiters)"},
  WSE:{title:"Windows Server Essentials",description:"Compliant with Windows Server Essentials length and complexity rules"},
  STR:{title:"Strict 56bit",description:"Minimum 56 bits of entropy, even if attacker knows the scheme"},
- XKPASSWD:{title:"XKPasswd-style Passphrases",description:"Set the words, separators, digits, and padding"},
+ XKPASSWD:{title:"Customizable XKPasswd-style Passphrases",description:"Set the words, separators, digits, and padding"},
 };
 let custom=[],importedFiles=[];
 const base={original:[],expanded:[]};

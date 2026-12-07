@@ -7,7 +7,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("article")).toHaveCount(6);
  await expect(page.locator("article h2")).toHaveText([
   "Standard","Alternate","Windows Server Essentials","Strict 56bit",
-  "Custom Random Password Generator","XKPasswd-style Passphrases",
+  "Custom Random Password Generator","Customizable XKPasswd-style Passphrases",
  ]);
  await expect(page.locator(".section-description")).toHaveText([
   "Standard recommended strength",
@@ -200,7 +200,7 @@ test("last section starts with XKPasswd defaults and applies and resets its own 
   expect(password).toHaveLength(32);
  }
  expect(await page.locator("article").first().locator("code").allTextContents()).toEqual(other);
- await panel.getByRole("button",{name:"Refresh XKPasswd-style Passphrases"}).click();
+ await panel.getByRole("button",{name:"Refresh Customizable XKPasswd-style Passphrases"}).click();
  expect((await words.allTextContents()).every(password=>password.length===32)).toBe(true);
  await panel.getByRole("button",{name:"Reset to defaults"}).click();
  await expect(panel.getByLabel("Word count")).toHaveValue("3");
