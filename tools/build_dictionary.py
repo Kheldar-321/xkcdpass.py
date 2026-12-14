@@ -18,14 +18,13 @@ def build(archive, base):
         for member in tar.getmembers():
             if "/misc/offensive." in member.name or "/misc/profane." in member.name:
                 blocked.update(tar.extractfile(member).read().decode("latin1").lower().split())
-        for level in (10, 20, 35):
+        for level in (10, 20, 35, 40, 50):
             for region in ("english", "american"):
                 name = f"scowl-2020.12.07/final/{region}-words.{level}"
                 data = tar.extractfile(name).read().decode("latin1")
                 for word in data.splitlines():
                     if re.fullmatch(r"[a-z]{4,12}", word) and word not in blocked:
-                        if level < 35 or len(word) <= 7:
-                            words.add(word)
+                        words.add(word)
         license_text = tar.extractfile("scowl-2020.12.07/Copyright").read()
     return sorted(words), license_text
 
