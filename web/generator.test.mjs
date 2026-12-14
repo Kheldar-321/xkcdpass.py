@@ -6,9 +6,9 @@ const original=parseWords(readFileSync(new URL("../xkcdpass.txt",import.meta.url
 const expanded=parseWords(readFileSync(new URL("../xkcdpass-expanded.txt",import.meta.url),"utf8"));
 test("dictionary preservation and counts",()=>{
  // Four legacy hyphenated entries are intentionally excluded by both generators.
- assert.equal(original.length,7772);assert.equal(expanded.length,25785);
+ assert.equal(original.length,7772);assert.equal(expanded.length,58646);
  const set=new Set(expanded);assert.ok(original.every(w=>set.has(w)));
- for(const [name,count] of Object.entries({STD:11090,ALT:11090,WSE:9159,STR:21931}))assert.equal(eligibleWords(expanded,templates[name]).length,count);
+ for(const [name,count] of Object.entries({STD:13893,ALT:13893,WSE:11583,STR:41054}))assert.equal(eligibleWords(expanded,templates[name]).length,count);
 });
 test("custom normalization",()=>{assert.deepEqual(parseWords("\uFEFFApple\r\napple\n PEAR \n123\n café\nfoo-bar"),["apple","pear"]);assert.deepEqual(combineWords(["apple"],["apple","pear"]),["apple","pear"]);});
 test("direct generator calls count only unique eligible words",()=>{

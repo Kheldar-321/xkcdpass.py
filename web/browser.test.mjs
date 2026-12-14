@@ -3,7 +3,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await context.grantPermissions(["clipboard-read","clipboard-write"]);
  const external=[];page.on("request",r=>{if(!r.url().startsWith("http://127.0.0.1:8765/"))external.push(r.url());});
  await page.goto("http://127.0.0.1:8765/web/");
- await expect(page.locator("#status")).toContainText("25785 unique active words");
+ await expect(page.locator("#status")).toContainText("58646 unique active words");
  await expect(page.locator("article")).toHaveCount(6);
  await expect(page.locator("article h2")).toHaveText([
   "Standard","Alternate","Windows Server Essentials","Strict 56bit",
@@ -21,7 +21,7 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await expect(page.locator(".copy-icon")).toHaveCount(30);
  await expect(page.locator(".password-stats")).toHaveCount(6);
- await expect(page.locator(".stats-known").first()).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
+ await expect(page.locator(".stats-known").first()).toHaveText("Minimum 54 bits of entropy (if attacker knows the scheme).");
  await expect(page.locator(".stats-blind")).toHaveCount(0);
  await expect(page.locator("article").first().locator(".entropy-warning")).toContainText("Below the 56-bit target");
  await expect(page.locator("article").nth(3).locator(".entropy-warning")).toHaveCount(0);
@@ -144,7 +144,7 @@ test("section refresh is isolated and header refresh regenerates every section",
  await expect(custom.locator("#random-symbols")).not.toBeChecked();
 
  const standard=panels.first();
- await expect(standard.locator(".stats-known")).toHaveText("Minimum 53 bits of entropy (if attacker knows the scheme).");
+ await expect(standard.locator(".stats-known")).toHaveText("Minimum 54 bits of entropy (if attacker knows the scheme).");
 });
 
 test("legacy remembered words still load and invalid uploads keep the saved list", async ({page}) => {
