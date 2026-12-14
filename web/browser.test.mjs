@@ -21,15 +21,16 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  for(const panel of await page.locator("article").all())await expect(panel.locator("code")).toHaveCount(5);
  await expect(page.locator(".copy-icon")).toHaveCount(30);
  await expect(page.locator(".password-stats")).toHaveCount(6);
- await expect(page.locator(".stats-known").first()).toHaveText("Minimum 54 bits of entropy (if attacker knows the scheme).");
+ await expect(page.locator(".stats-known").first()).toHaveText("Minimum 57 bits of entropy (if attacker knows the scheme).");
  await expect(page.locator(".stats-blind")).toHaveCount(0);
- await expect(page.locator("article").first().locator(".entropy-warning")).toContainText("Below the 56-bit target");
+ await expect(page.locator("article").first().locator(".entropy-warning")).toHaveCount(0);
  await expect(page.locator("article").nth(3).locator(".entropy-warning")).toHaveCount(0);
  const wse=page.locator("article").filter({has:page.getByRole("heading",{name:/^Windows Server Essentials/})});
  await expect(wse.locator(".stats-known")).toHaveText("Minimum 36 bits of entropy (if attacker knows the scheme).");
  await expect(page.locator(".strength-badge")).toHaveCount(0);
  await expect(page.locator(".password-row").first().locator("button svg")).toHaveCount(1);
  const first=page.locator("article code").first(),password=await first.textContent();
+ expect(password).toMatch(/[^A-Za-z0-9]\d{3}[^A-Za-z0-9]$/);
  await page.getByRole("button",{name:"Copy",exact:true}).first().click();
  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(password);
  await expect(page.getByRole("button",{name:"Copied",exact:true})).toHaveCount(1);
@@ -54,14 +55,14 @@ test("browser generation and personal dictionary lifecycle",async({page,context}
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await expect(page.locator("#status")).toHaveText("Custom only · 2 unique active words.");
  const standard=page.locator("article").first();
- await expect(standard.locator(".stats-known")).toContainText("Minimum 16 bits");
+ await expect(standard.locator(".stats-known")).toContainText("Minimum 19 bits");
  await expect(standard.locator(".entropy-warning")).toContainText("Below the 56-bit target");
  const strict=page.locator("article").filter({has:page.getByRole("heading",{name:/^Strict 56bit/})});
  await expect(strict.locator(".entropy-warning")).toContainText("Below the 56-bit target");
  expect((await standard.locator("code").allTextContents()).every(password=>/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
  await page.locator("#source").selectOption("original");
  await expect(page.locator("#status")).toHaveText("Original · 7772 unique active words.");
- await expect(standard.locator(".stats-known")).toContainText("Minimum 47 bits");
+ await expect(standard.locator(".stats-known")).toContainText("Minimum 50 bits");
  expect((await standard.locator("code").allTextContents()).every(password=>!/Zzqxx|Qqzzx/.test(password))).toBeTruthy();
  await expect(page.locator("#imported-files")).toHaveText("2 personal words from personal.txt.");
  await page.locator("#source").selectOption("original-personal");
@@ -144,7 +145,7 @@ test("section refresh is isolated and header refresh regenerates every section",
  await expect(custom.locator("#random-symbols")).not.toBeChecked();
 
  const standard=panels.first();
- await expect(standard.locator(".stats-known")).toHaveText("Minimum 54 bits of entropy (if attacker knows the scheme).");
+ await expect(standard.locator(".stats-known")).toHaveText("Minimum 57 bits of entropy (if attacker knows the scheme).");
 });
 
 test("legacy remembered words still load and invalid uploads keep the saved list", async ({page}) => {

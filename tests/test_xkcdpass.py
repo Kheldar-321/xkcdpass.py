@@ -74,7 +74,8 @@ class PasswordTests(unittest.TestCase):
         words = (ROOT / "xkcdpass.txt").read_text().splitlines()
         eligible = {w.strip().casefold() for w in words
                     if 4 <= len(w.strip()) <= 6 and w.strip().isascii() and w.strip().isalpha()}
-        expected = 3 * math.log2(len(eligible)) + math.log2(100 * 11 * 9)
+        self.assertRegex(result.stdout.splitlines()[0], r"[^A-Za-z0-9]\d{3}[^A-Za-z0-9]$")
+        expected = 3 * math.log2(len(eligible)) + math.log2(1000 * 11 * 9)
         self.assertAlmostEqual(self.entropy(result), expected, delta=0.051)
 
     def test_biased_symbol_alphabet(self):
@@ -106,7 +107,7 @@ class PasswordTests(unittest.TestCase):
     def test_weak_dictionary_warning_keeps_passwords_on_stdout(self):
         result = self.run_cli("-N", "1", words="apple\n")
         self.assertEqual(result.returncode, 0)
-        self.assertIn("Minimum entropy is 13.3 bits", result.stderr)
+        self.assertIn("Minimum entropy is 16.6 bits", result.stderr)
         self.assertEqual(len(result.stdout.splitlines()), 1)
         strong = self.run_cli("-N", "1", "-t", "STR")
         self.assertEqual(strong.returncode, 0)
