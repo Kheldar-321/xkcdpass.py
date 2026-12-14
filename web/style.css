@@ -144,6 +144,7 @@ article h2 {
 }
 
 .password-stats p + p { margin-top: 3px; }
+.entropy-warning { font-weight: 600; }
 
 #imported-files, #import-status { overflow-wrap: anywhere; }
 #import-status:empty { display: none; }

@@ -2,11 +2,12 @@ import {parseWords,combineWords,generate,generateCustom,prepareXkpasswd,xkpasswd
 const $=id=>document.getElementById(id);
 const key="xkcdpass.custom.v1";
 const passwordsPerSection=5;
+const entropyTarget=56;
 const sectionLabels={
- STD:{title:"Standard",description:"Standard recommended strength"},
+ STD:{title:"Standard",description:"Capitalized words, separators, digits, and symbol padding"},
  ALT:{title:"Alternate",description:"Alternate format (no delimiters)"},
  WSE:{title:"Windows Server Essentials",description:"Compliant with Windows Server Essentials length and complexity rules"},
- STR:{title:"Strict 56bit",description:"Minimum 56 bits of entropy, even if attacker knows the scheme"},
+ STR:{title:"Strict 56bit",description:"Targets at least 56 bits of entropy"},
  XKPASSWD:{title:"Customizable XKPasswd-style Passphrases",description:"Set the words, separators, digits, and padding"},
 };
 let custom=[],importedFiles=[];
@@ -73,24 +74,22 @@ function panelHeading(title,refresh){
  return heading;
 }
 
-function showResults(container,results){
- const blind=results.map(result=>result.blindEntropy);
- const min=Math.floor(Math.min(...blind));
- const max=Math.floor(Math.max(...blind));
- const avg=Math.floor(blind.reduce((sum,bits)=>sum+bits,0)/blind.length);
- const known=Math.floor(results[0].entropy);
-
+function showResults(container,results,isPassphrase=false){
+ const known=Math.floor(Math.min(...results.map(result=>result.entropy)));
  const summary=document.createElement("div");
  summary.className="password-stats";
- const blindLine=document.createElement("p");
- blindLine.className="stats-blind";
- blindLine.textContent=`Blind guessing estimate: min ${min} bits, max ${max} bits, avg ${avg} bits.`;
  const knownLine=document.createElement("p");
  knownLine.className="stats-known";
  knownLine.textContent=`Minimum ${known} bits of entropy (if attacker knows the scheme).`;
- summary.append(blindLine,knownLine);
+ summary.append(knownLine);
+ if(known<entropyTarget){
+  const warning=document.createElement("p");
+  warning.className="entropy-warning";
+  const guidance=isPassphrase?"Consider more words or a larger dictionary.":"Increase the password length or allow more character types.";
+  warning.textContent=`Below the ${entropyTarget}-bit target. ${guidance}`;
+  summary.append(warning);
+ }
  container.replaceChildren(...results.map(passwordRow),summary);
- return known;
 }
 function customPanel(){
  const panel=document.createElement("article");panel.id="custom-random";panel.className="wide-panel";
@@ -248,7 +247,7 @@ function xkpasswdPanel(words,title,description){
 
  function refresh(){
   try {
-   showResults(list,resultsFor(passphraseSettings));
+   showResults(list,resultsFor(passphraseSettings),true);
    error.textContent="";
   } catch(e){
    list.textContent=e.message;
@@ -274,7 +273,7 @@ function xkpasswdPanel(words,title,description){
   try {
    const results=resultsFor(next);
    passphraseSettings=next;
-   showResults(list,results);
+   showResults(list,results,true);
    error.textContent="";
    if(rememberPassphraseSettings)saveSettings();
   } catch(e){
@@ -316,12 +315,8 @@ function render(){
   list.className="password-list";
   function refresh(){
    try {
-    const known=showResults(list,Array.from({length:passwordsPerSection},()=>generate(format,words)));
-    if(format==="STR" && known<56){
-     subtitle.textContent=`Minimum ${known} bits of entropy with the selected dictionary (below the 56-bit target)`;
-    }
+     showResults(list,Array.from({length:passwordsPerSection},()=>generate(format,words)),true);
    } catch(e) {
-    if(format==="STR")subtitle.textContent="56-bit target (requires eligible words)";
     list.textContent=e.message;
    }
   }

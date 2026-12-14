@@ -11,6 +11,17 @@ test("dictionary preservation and counts",()=>{
  for(const [name,count] of Object.entries({STD:11090,ALT:11090,WSE:9159,STR:21931}))assert.equal(eligibleWords(expanded,templates[name]).length,count);
 });
 test("custom normalization",()=>{assert.deepEqual(parseWords("\uFEFFApple\r\napple\n PEAR \n123\n café\nfoo-bar"),["apple","pear"]);assert.deepEqual(combineWords(["apple"],["apple","pear"]),["apple","pear"]);});
+test("direct generator calls count only unique eligible words",()=>{
+ const words=["apple","Apple"," apple ","apple","12345","café","foo-bar",null];
+ const standard=generate("STD",words);
+ assert.equal(standard.eligible,1);
+ assert.equal(standard.entropy,generate("STD",["apple"]).entropy);
+ const settings={...xkpasswdDefaults,wordCase:"lower",separatorMode:"none",pre:0,post:0,paddingMode:"none"};
+ const custom=prepareXkpasswd(settings,words)();
+ assert.equal(custom.eligible,1);
+ assert.equal(custom.entropy,0);
+ assert.equal(custom.password,"appleappleapple");
+});
 test("random index bounds",()=>{for(const n of [1,3,62,94,25789,4294967296])for(let i=0;i<100;i++){const x=randomIndex(n);assert.ok(x>=0&&x<n);}for(const n of [0,-1,1.5,4294967297])assert.throws(()=>randomIndex(n));});
 test("random character formats",()=>{for(const [name,a] of Object.entries(alphabets))for(let i=0;i<20;i++){const r=generate(name);assert.equal(r.password.length,name==="ASCII128"?128:64);assert.ok([...r.password].every(c=>a.includes(c)));assert.equal(r.entropy,r.password.length*Math.log2(a.length));}});
 test("word templates",()=>{for(const [name,t] of Object.entries(templates)){const pool=["apple","pears"];for(let i=0;i<50;i++){const r=generate(name,pool);assert.equal(r.eligible,2);assert.equal((r.password.match(/Apple|Pears/g)||[]).length,t.n);assert.equal((r.password.match(/[0-9]/g)||[]).length,t.pre+t.post);assert.ok(Number.isFinite(r.entropy));if(t.target)assert.ok(r.password.length>=t.target);}assert.throws(()=>generate(name,["a"]));}});
@@ -48,13 +59,12 @@ test("editable passphrases keep whole words and account for ambiguous word bound
  assert.equal(padded.password,"elephantelephant");
 });
 
-test("blind guessing uses the active alphabet and counts shared symbols once",()=>{
+test("a one-word dictionary with fixed settings has zero entropy",()=>{
  const settings={...xkpasswdDefaults,wordCase:"lower",separatorMode:"none",pre:0,post:0,paddingMode:"none"};
  const lower=prepareXkpasswd(settings,["fern"])();
- assert.equal(lower.blindEntropy,12*Math.log2(26));
  assert.equal(lower.entropy,0);
  const padded=prepareXkpasswd({...settings,separatorMode:"fixed",separatorSymbol:" ",paddingMode:"fixed",paddingSymbolMode:"separator"},["fern"])();
- assert.equal(padded.blindEntropy,padded.password.length*Math.log2(27));
+ assert.equal(padded.entropy,0);
 });
 
 test("known-scheme minimum counts padding only when every output needs it",()=>{

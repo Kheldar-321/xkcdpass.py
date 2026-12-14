@@ -24,11 +24,20 @@ export function randomIndex(n) {
  return a[0]%n;
 }
 const pick=a=>a[randomIndex(a.length)];
+function uniqueWords(words,min=1,max=Infinity) {
+ const unique=new Set();
+ for(const entry of words){
+  if(typeof entry!=="string")continue;
+  const word=entry.trim();
+  if(word.length>=min&&word.length<=max&&/^[a-zA-Z]+$/.test(word))unique.add(word.toLowerCase());
+ }
+ return [...unique];
+}
 export function parseWords(text) {
- return [...new Set(text.replace(/^\uFEFF/,"").split(/\r?\n/).map(w=>w.trim()).filter(w=>/^[a-zA-Z]+$/.test(w)).map(w=>w.toLowerCase()))];
+ return uniqueWords(text.split(/\r?\n/));
 }
 export function combineWords(...lists) {return [...new Set(lists.flat())];}
-export function eligibleWords(words,t) {return words.filter(w=>w.length>=t.min&&w.length<=t.max);}
+export function eligibleWords(words,t) {return uniqueWords(words,t.min,t.max);}
 const digits="0123456789";
 const randomString=(alphabet,n)=>Array.from({length:n},()=>pick(alphabet)).join("");
 export const alphabets={ALNUM64:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",ASCII64:Array.from({length:94},(_,i)=>String.fromCharCode(33+i)).join(""),ASCII128:Array.from({length:94},(_,i)=>String.fromCharCode(33+i)).join("")};
@@ -76,12 +85,7 @@ function generateWords(t,words){
  if(!sep&&!["capitalize","invert","alternate"].includes(wordCase)){
   entropy=Math.max(0,entropy-(t.n-1)*Math.log2(lengths.size));
  }
- const letterCount=wordCase==="upper"||wordCase==="lower"?26:52;
- const digitCount=t.pre||t.post?10:0;
- const paddingAlphabet=t.left+t.right+extra?t.pad??t.sep:"";
- const symbolCount=new Set(t.sep+paddingAlphabet).size;
- const blindEntropy=password.length*Math.log2(letterCount+digitCount+symbolCount);
- return {password,entropy,blindEntropy,eligible:pool.length};
+ return {password,entropy,eligible:pool.length};
 }
 
 function checkedNumber(value,min,max,label){
@@ -142,5 +146,5 @@ export function generateCustom(length, numbers=true, symbols=true) {
 
 function randomPassword(alphabet,length) {
  const entropy=length*Math.log2(alphabet.length);
- return {password:randomString(alphabet,length),entropy,blindEntropy:entropy};
+ return {password:randomString(alphabet,length),entropy};
 }

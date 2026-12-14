@@ -4,6 +4,7 @@ import os
 import argparse
 import math
 import sys
+import unicodedata
 
 # Instantiate Cryptographically Secure PRNG using SystemRandom
 rng = secrets.SystemRandom()
@@ -11,6 +12,7 @@ rng = secrets.SystemRandom()
 DEBUG = False
 VERBOSE = False
 SHOW_STRENGTH = False
+PASSPHRASE_ENTROPY_TARGET = 56
 
 def set_template_vals(template):
   global num_words, word_len_min, word_len_max, case_trans
@@ -165,6 +167,12 @@ def symbol_entropy(symbols):
   return math.log2(len(symbols) / max(symbols.count(char) for char in set(symbols)))
 
 
+def password_alphabet(value):
+  if any(unicodedata.category(char) in {"Cc", "Zl", "Zp"} for char in value):
+    raise argparse.ArgumentTypeError("control characters and line breaks are not allowed")
+  return value
+
+
 def get_crypto_value(words):
   # Bound the probability of the most likely output under the selected scheme.
   lengths = {len(word) for word in words}
@@ -247,7 +255,7 @@ parser.add_argument("-c", "--casetransform",
                     help="Method: [alternating|upper|lower|random|capitalize|as-is]",
                     metavar="VAL")
 parser.add_argument("-s", "--separators",
-                    type=str,
+                    type=password_alphabet,
                     help="One or more characters used as a separator",
                     metavar="STRING")
 parser.add_argument("-p", "--paddigitspre",
@@ -264,7 +272,7 @@ parser.add_argument("-T", "--paddingtype",
                     help="Select the padding characters type: [adapt|fixed]",
                     metavar="VAL")
 parser.add_argument("-C", "--paddingchars", 
-                    type=str,
+                    type=password_alphabet,
                     help="One or more characters used for pre or post padding",
                     metavar="STRING")
 parser.add_argument("-l", "--padtolength",
@@ -383,6 +391,18 @@ if DEBUG == 1:
   sys.stderr.write("padding_chars_post is: " + str(padding_chars_post) + ".\n\n")
 
 words = get_wordlist(dictionary, word_len_min, word_len_max)
+if padding_type == 'adapt' and not padding_chars:
+  shortest_body = num_words * (min(map(len, words)) + bool(separators))
+  shortest_body += pad_digits_pre + pad_digits_post + bool(pad_digits_pre and separators)
+  if shortest_body < pad_to_length:
+    parser.error("--paddingchars must contain a character to reach --padtolength")
+
+entropy = get_crypto_value(words)
+if entropy < PASSPHRASE_ENTROPY_TARGET:
+  print(f"WARNING: Minimum entropy is {entropy:.1f} bits, below the "
+        f"{PASSPHRASE_ENTROPY_TARGET}-bit target. Consider more words or a larger dictionary.",
+        file=sys.stderr)
+
 pcount = 1
 while pcount <= passcount:
 
@@ -452,7 +472,6 @@ while pcount <= passcount:
     tempout = tempout + padpost
   print(tempout)
 if VERBOSE or SHOW_STRENGTH:
-  entropy = get_crypto_value(words)
   print(f"\nRandom-choice entropy estimate: min {entropy:.1f} bits for the selected scheme.")
 
 if SHOW_STRENGTH:
