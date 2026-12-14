@@ -27,7 +27,7 @@ def set_template_vals(template):
       case_trans         = "capitalize"
       separators         = "@%^&*_+~?'/"
       pad_digits_pre     = 0
-      pad_digits_post    = 2
+      pad_digits_post    = 3
       padding_type       = "fixed"
       pad_to_length      = 0
       padding_chars      = "!@$%^&=~?"
@@ -208,7 +208,7 @@ parser = argparse.ArgumentParser( prog = 'xkcdpass.py',
                       --casetransform capitalize  \\
                       --separators "@%^&*_+~?'/"    \\
                       --paddigitspre 0            \\
-                      --paddigitspost 2           \\
+                      --paddigitspost 3           \\
                       --paddingtype fixed         \\
                       --paddingchars '!@$%^&=~?'  \\
                       --padtolength 0             \\

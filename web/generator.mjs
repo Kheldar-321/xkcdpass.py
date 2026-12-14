@@ -11,7 +11,7 @@ export const xkpasswdDefaults={
 };
 
 export const templates = {
- STD:{n:3,min:4,max:6,sep:"@%^&*_+~?'/",pre:0,post:2,pad:"!@$%^&=~?",left:1,right:1},
+ STD:{n:3,min:4,max:6,sep:"@%^&*_+~?'/",pre:0,post:3,pad:"!@$%^&=~?",left:1,right:1},
  ALT:{n:3,min:4,max:6,sep:"",pre:2,post:0,pad:"!@$%^&*+=~?",left:0,right:2},
  WSE:{n:2,min:5,max:6,sep:"!#$^*-_=+",pre:0,post:2,pad:"!#$^*=+",left:0,right:0,target:16},
  STR:{n:3,min:5,max:9,sep:"!@$%^&*-_+=|~?",pre:3,post:3,pad:"!@$%^&*_+=~?",left:2,right:2},
