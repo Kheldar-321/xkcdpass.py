@@ -103,6 +103,19 @@ test("compact results fit desktop and mobile layouts", async ({page}) => {
  expect(standard.y).toBe(alternate.y);
  expect(alternate.x).toBeGreaterThan(standard.x);
 
+ await expect(panels.nth(0).locator(".entropy-warning")).toHaveCount(0);
+ await expect(panels.nth(1).locator(".entropy-warning")).toBeVisible();
+ for(const width of [1440, 651]){
+  await page.setViewportSize({width,height:900});
+  for(const first of [0, 2]){
+   const left=await panels.nth(first).locator(".password-list").boundingBox();
+   const right=await panels.nth(first+1).locator(".password-list").boundingBox();
+   expect(left.y).toBeCloseTo(right.y,1);
+   expect(left.height).toBeCloseTo(right.height,1);
+   expect(left.width).toBeCloseTo(right.width,1);
+  }
+ }
+
  await page.setViewportSize({width:375,height:800});
  const mobileStandard=await panels.nth(0).boundingBox();
  const mobileAlternate=await panels.nth(1).boundingBox();

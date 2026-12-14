@@ -69,6 +69,15 @@ button:focus-visible { outline: 3px solid Highlight; }
 #panels article { min-width: 0; }
 .wide-panel { grid-column: 1 / -1; }
 
+@media (width > 650px) {
+  #panels > article:not(.wide-panel) {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+
 h2 {
   margin: 0 0 6px;
   font-size: 16px;
